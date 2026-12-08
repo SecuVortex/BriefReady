@@ -2,8 +2,10 @@
 .env.*
 !.env.example
 test
+api
 server.js
 render.yaml
 Procfile
 Dockerfile
 .dockerignore
+.hallmark

@@ -1,0 +1,56 @@
+:root {
+  color-scheme: dark light;
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.8125rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.25rem; --text-xl: 1.5625rem; --text-2xl: 1.953rem; --text-3xl: 2.441rem;
+  --text-display-s: clamp(2.25rem, 4vw + 0.5rem, 3.75rem); --text-display: clamp(2.65rem, 4.6vw + 0.8rem, 4.75rem);
+  --text-section: clamp(2.25rem, 2.5vw + 1rem, 3.35rem); --text-title: clamp(1.25rem, 0.75vw + 0.875rem, 1.5625rem); --text-lead: clamp(1.0625rem, 0.35vw + 0.95rem, 1.3125rem);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+
+  /* Ribbon — two-in-the-morning night colourway (default futuristic AI studio) */
+  --color-paper: oklch(13.2% 0.022 258); --color-paper-2: oklch(16.8% 0.023 258); --color-paper-3: oklch(21.2% 0.025 258);
+  --color-ink: oklch(93.5% 0.012 85); --color-ink-2: oklch(82% 0.016 255); --color-muted: oklch(72% 0.02 255);
+  --color-rule: oklch(27% 0.024 258); --color-rule-2: oklch(54% 0.03 258);
+  --color-accent: oklch(82% 0.095 68); --color-accent-deep: oklch(75% 0.105 66); --color-accent-soft: oklch(26% 0.04 68); --color-accent-ink: oklch(20% 0.03 62); --color-focus: oklch(82% 0.095 68);
+  --color-band: oklch(10.5% 0.02 258); --color-band-ink: oklch(94% 0.012 85);
+  --color-slot: oklch(24% 0.028 258); --color-scrim: oklch(8% 0.02 258 / 0.68);
+  --metal-hi: oklch(44% 0.012 255); --metal-lo: oklch(25% 0.014 255);
+  --edge-light: inset 0 1px 0 oklch(100% 0 0 / 0.08);
+  --shadow-part: 0 1px 0 oklch(4% 0.01 258 / 0.45), 0 10px 18px -6px oklch(4% 0.01 258 / 0.55);
+  --shadow-panel: 0 1px 0 oklch(4% 0.01 258 / 0.4), 0 24px 48px -16px oklch(4% 0.02 258 / 0.65);
+
+  /* Semantic quote verification inks */
+  --color-ok: oklch(78% 0.13 155); --color-ok-bg: oklch(22% 0.045 155);
+  --color-warn: oklch(82% 0.11 72); --color-warn-bg: oklch(24% 0.045 72);
+  --color-miss: oklch(74% 0.15 25); --color-miss-bg: oklch(24% 0.045 25);
+  --color-error: var(--color-miss); --color-success: var(--color-ok);
+
+  --font-display: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --font-outlier: "JetBrains Mono", ui-monospace, monospace;
+  --radius-card: 20px; --radius-part: 6px; --radius-inner: 12px; --radius-pill: 999px; --rule-hair: 1px;
+  --shadow-card: none;
+  --tracking-display: -0.035em; --display-weight: 400;
+}
+
+:root[data-mode="light"] {
+  color-scheme: light;
+  /* Ribbon — dawn colourway */
+  --color-paper: oklch(98.2% 0.008 82); --color-paper-2: oklch(95.4% 0.011 82); --color-paper-3: oklch(91.8% 0.014 82);
+  --color-ink: oklch(18% 0.006 80); --color-ink-2: oklch(30% 0.008 80); --color-muted: oklch(46% 0.012 80);
+  --color-rule: oklch(87.5% 0.012 82); --color-rule-2: oklch(54% 0.015 82);
+  --color-accent: oklch(44% 0.075 190); --color-accent-deep: oklch(38% 0.08 190); --color-accent-soft: oklch(92% 0.028 190); --color-accent-ink: oklch(98% 0.006 85); --color-focus: oklch(52% 0.09 190);
+  --color-band: oklch(93.5% 0.012 82); --color-band-ink: oklch(18% 0.006 80);
+  --color-slot: oklch(88% 0.014 82); --color-scrim: oklch(16% 0.015 258 / 0.32);
+  --metal-hi: oklch(97% 0.006 85); --metal-lo: oklch(85% 0.01 85);
+  --edge-light: inset 0 1px 0 oklch(100% 0 0 / 0.55);
+  --shadow-part: 0 1px 0 oklch(20% 0.01 80 / 0.14), 0 8px 14px -6px oklch(20% 0.01 80 / 0.16);
+  --shadow-panel: 0 1px 0 oklch(20% 0.01 80 / 0.12), 0 20px 40px -16px oklch(20% 0.02 80 / 0.18);
+
+  --color-ok: oklch(42% 0.12 155); --color-ok-bg: oklch(91% 0.04 155);
+  --color-warn: oklch(46% 0.13 70); --color-warn-bg: oklch(92% 0.05 80);
+  --color-miss: oklch(48% 0.17 25); --color-miss-bg: oklch(92% 0.04 25);
+  --color-error: var(--color-miss); --color-success: var(--color-ok);
+}

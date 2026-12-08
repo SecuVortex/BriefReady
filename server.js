@@ -42,7 +42,7 @@ function log(level, msg, fields = {}) {
 
 // ---- static files: explicit allow-list so server.js, .env etc. are never served ----
 const ROOT = __dirname;
-const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/engine.js': 'engine.js', '/evalset.js': 'evalset.js', '/style.css': 'style.css' };
+const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/app.js': 'app.js', '/engine.js': 'engine.js', '/evalset.js': 'evalset.js', '/style.css': 'style.css', '/tokens.css': 'tokens.css', '/base.css': 'base.css' };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 const cache = new Map(); // file -> { raw, gz, etag, type }
 function loadStatic() {

@@ -3,119 +3,537 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BriefReady — verified project briefs</title>
-<meta name="claude:search" content="BriefReady is a browser tool for freelancers: paste a client request or WhatsApp chat and it shows Confirmed, Unclear and Missing points, each tied to an exact quote. It drafts clarification questions in English or Hinglish and a project brief built only from confirmed details. Stone-and-brick editorial design with a three-column review board, completeness score and live evaluation.">
-<meta name="description" content="Paste a client request. See what is Confirmed, Unclear and Missing — every point tied to the client's own words. Rules first, AI only as a verified fallback.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<title>BriefReady: verified project briefs and AI scope studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23e5b869'%3E%3Crect width='24' height='24' rx='6'/%3E%3Cpath d='m7 12.5 3.2 3.2L17 9' stroke='%231e1912' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<meta name="description" content="Turn messy client chats into verified project briefs, delivery roadmaps, and clarifying questions tied to exact quotes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500&family=Instrument+Sans:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="top">
-  <div class="brand"><span class="logo">BR</span><b>BriefReady</b></div>
-  <nav><a href="#app">Review</a><a href="#proof">Proof</a><a href="#how">How it works</a></nav>
-  <span class="privacy">Runs in your browser · nothing stored on a server</span>
+<a class="skip-link" href="#app">Skip to AI studio</a>
+
+<header class="site-nav">
+  <div class="container site-nav__wrap">
+    <div class="site-nav__pill">
+      <a class="brand" href="#hero" aria-label="BriefReady home">
+        <span class="brand__mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="m9 15 2 2 4-4"/></svg>
+        </span>
+        <span>briefready</span>
+      </a>
+
+      <nav class="site-nav__links" aria-label="Primary">
+        <a href="#app">ai studio</a>
+        <a href="#proof">live proof</a>
+        <a href="#how">how it works</a>
+      </nav>
+
+      <div class="site-nav__actions">
+        <button type="button" class="btn btn--quiet btn--sm" id="sessionsBtn" aria-expanded="false" aria-controls="sessionDrawer"><span>sessions (<span id="sessionCount">0</span>)</span></button>
+        <button type="button" class="btn btn--quiet btn--sm" id="modeToggle" aria-pressed="false">light mode</button>
+        <button type="button" class="btn btn--quiet btn--sm" id="newSessionBtn">new brief</button>
+      </div>
+    </div>
+  </div>
 </header>
 
-<section class="hero band">
-  <div class="heroTxt">
-    <h1>Know what the client <em>actually</em> said before you quote.</h1>
-    <p class="lede">Paste a client message or a whole WhatsApp chat. BriefReady separates what is <b class="tc">confirmed</b>, what is <b class="tu">unclear</b> and what is <b class="tm">missing</b>, and ties every point to the client’s exact words. The brief it writes contains nothing the client didn’t say.</p>
-    <ul class="pipe">
-      <li><span>1</span>Cache<small>seen before → instant</small></li>
-      <li><span>2</span>Rule engine<small>17 ms, offline, explainable</small></li>
-      <li><span>3</span>AI fallback<small>only when rules are unsure</small></li>
-      <li class="v"><span>✓</span>Quote verifier<small>blocks anything not in the text</small></li>
-    </ul>
-  </div>
-</section>
+<main>
+  <!-- Hero: Showcase & Promotion (no raw chat form here) -->
+  <section class="hero" id="hero">
+    <canvas id="heroLightCanvas" class="hero__canvas" aria-hidden="true"></canvas>
+    <div class="hero__grain" aria-hidden="true"></div>
+    <div class="container hero__grid">
+      <div class="hero__copy">
+        <h1>verify every word before you quote</h1>
+        <p class="lead">Turn messy client chats into verified briefs, roadmaps, and questions.</p>
+        <div class="hero__actions">
+          <a class="btn btn--primary" href="#app" id="heroStudioBtn">open AI studio</a>
+          <button type="button" class="btn btn--quiet" id="heroDemoBtn">load whatsapp demo</button>
+        </div>
+        <dl class="hero__specs">
+          <div><dt>rule engine</dt><dd>17 ms offline</dd></div>
+          <div><dt>languages</dt><dd>English, Hinglish, हिंदी</dd></div>
+          <div><dt>quote verifier</dt><dd>verbatim only</dd></div>
+        </dl>
+      </div>
 
-<main id="app">
-  <section class="card input">
-    <div class="row between">
-      <h2><span class="n">1</span>Paste the client’s request</h2>
-      <div class="examples" aria-label="Examples">
-        <button data-ex="0">Vague website</button>
-        <button data-ex="1">Bakery logo</button>
-        <button data-ex="2">“Like Zomato”</button>
-        <button data-ex="3">Detailed clinic site</button>
-        <button data-ex="4">Hinglish</button>
-        <button data-ex="5">WhatsApp chat</button>
-        <button data-ex="6">Marketing</button>
-        <button data-ex="7">हिंदी</button>
-      </div>
-    </div>
-    <textarea id="req" spellcheck="false" placeholder="Paste an email, a WhatsApp message, or an exported WhatsApp chat (More → Export chat → Without media)…"></textarea>
-    <div class="row between">
-      <label class="date">Message sent on <input type="date" id="msgDate"></label>
-      <div class="row">
-        <label class="switch" title="When rules are unsure, ask the AI. Its answers still pass the quote verifier."><input type="checkbox" id="aiToggle"><span></span>AI fallback</label>
-        <button id="go" class="primary">Review request</button>
-      </div>
-    </div>
-    <p id="aiNote" class="hint small"></p>
-  </section>
+      <div class="hero-stage" data-slot="hero" data-kind="product" data-alt="BriefReady live quote verification showcase turning a client chat into verified scope, roadmap phases, and downloadable files">
+        <div class="showcase__head">
+          <div class="showcase__tabs" role="tablist" aria-label="Live verification preview">
+            <button type="button" role="tab" aria-selected="true" class="on" data-showcase="0">WhatsApp</button>
+            <button type="button" role="tab" aria-selected="false" data-showcase="1">Scope limits</button>
+            <button type="button" role="tab" aria-selected="false" data-showcase="2">हिंदी</button>
+          </div>
+          <span class="showcase__badge" id="showcaseStatus">100% verbatim</span>
+        </div>
 
-  <section id="out" hidden>
-    <div class="stats">
-      <div class="ring" id="ring"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9" class="bg"/><circle cx="18" cy="18" r="15.9" class="fg" id="ringFg"/></svg><b id="ringN">0%</b></div>
-      <div class="sx">
-        <div class="ringLbl">Request completeness</div>
-        <div id="stats"></div>
-        <div id="engine" class="engine"></div>
-        <div id="thread" class="thread"></div>
-      </div>
-    </div>
+        <div class="showcase__body">
+          <div class="showcase__signal">
+            <div class="showcase__pane-title">Client signal</div>
+            <div class="showcase__stream" id="showcaseStream">
+              <p class="showcase__line"><span class="showcase__speaker">Rohit Sharma</span> Hey, I need a <mark class="confirmed">website for my restaurant</mark>, something <mark class="unclear">modern</mark></p>
+              <p class="showcase__line showcase__line--ignored"><span class="showcase__speaker">Aman (freelancer)</span> Sure! How many pages, and what budget?</p>
+              <p class="showcase__line"><span class="showcase__speaker">Rohit Sharma</span> <mark class="confirmed">4 pages</mark> - <mark class="confirmed">home, menu, gallery, contact</mark>. <mark class="confirmed">Online ordering</mark> bhi chahiye. Budget <mark class="excluded">20k</mark></p>
+              <p class="showcase__line"><span class="showcase__speaker">Rohit Sharma</span> Actually budget <mark class="confirmed">25k max</mark>. <mark class="unclear">kal tak</mark> ho jayega?</p>
+            </div>
+            <div class="showcase__offsets" id="showcaseOffsets">
+              <span>[34..58] confirmed</span>
+              <span>[162..169] 25k max</span>
+              <span>[171..178] unclear</span>
+            </div>
+          </div>
 
-    <div class="card">
-      <div class="row between"><h2><span class="n">2</span>Review — what did the client actually say?</h2><button id="aiBtn" class="ghost" hidden>Deep check with AI</button></div>
-      <p class="hint">Highlights show the exact words each point comes from. Hover to link text and cards. Relabel anything the engine got wrong.</p>
-      <div id="highlight" class="highlight"></div>
-      <div class="cols">
-        <div class="col"><h3 class="c">Confirmed <span id="nC"></span></h3><div id="colC"></div></div>
-        <div class="col"><h3 class="u">Unclear <span id="nU"></span></h3><div id="colU"></div></div>
-        <div class="col"><h3 class="m">Missing <span id="nM"></span></h3><div id="colM"></div></div>
-      </div>
-    </div>
+          <div class="showcase__artifacts">
+            <div class="showcase__pane-title">Generated roadmap &amp; files</div>
+            <ul class="showcase__roadmap" id="showcaseRoadmap">
+              <li><strong>01 Clarify</strong><span>Confirm “modern” references and “kal tak” target date</span></li>
+              <li><strong>02 Build</strong><span>4-page restaurant website with online ordering within ₹25k max</span></li>
+              <li><strong>03 Export</strong><span>project-brief.md, clarifying-questions.txt, client-report.html</span></li>
+            </ul>
+            <div class="showcase__files" id="showcaseFiles">
+              <span>project-brief.md</span>
+              <span>roadmap</span>
+              <span>client-report.html</span>
+            </div>
+          </div>
+        </div>
 
-    <div class="two">
-      <div class="card">
-        <div class="row between"><h2><span class="n">3</span>Questions to send</h2>
-          <div class="row tight"><span class="seg"><button id="lEn" class="on">English</button><button id="lHi">Hinglish</button></span><button id="copyQ">Copy</button><a id="waQ" target="_blank" rel="noopener" class="btn">WhatsApp</a></div></div>
-        <textarea id="questions" class="out"></textarea>
-      </div>
-      <div class="card">
-        <div class="row between"><h2><span class="n">4</span>Brief <small>confirmed only</small></h2>
-          <div class="row tight"><button id="regen" hidden>Regenerate</button><button id="copyB">Copy</button><button id="dlB">Download .md</button></div></div>
-        <textarea id="brief" class="out"></textarea>
+        <div class="showcase__foot">
+          <span class="showcase__meta" id="showcaseMeta">Only client lines verified. Paraphrases and freelancer text blocked.</span>
+          <button type="button" class="btn btn--quiet btn--sm" id="showcaseOpenBtn" data-load-showcase="0">inspect in studio</button>
+        </div>
       </div>
     </div>
   </section>
 
-  <section class="card" id="proof">
-    <div class="row between"><h2>Proof — measured, not claimed</h2>
-      <div class="row tight"><button id="runEval" class="primary">Run evaluation (42 requests)</button><button id="tamper">Tamper test</button></div></div>
-    <p class="hint">Runs the same engine on our hand-labelled test set, live in your browser. Set A (20) was used to build the rules. Set B (10) was written after the rules were frozen and scored blind once. That blind score is shown honestly; set B was then used to fix the gaps.</p>
-    <div id="tamperOut"></div>
-    <div id="evalOut"></div>
+  <!-- 3-Pane Claude / ChatGPT AI Studio -->
+  <section class="studio-section" id="app" aria-label="BriefReady AI Studio">
+    <div class="container">
+      <div class="studio-bar">
+        <div>
+          <h2>briefready AI studio</h2>
+          <p class="lead">Chat with client requests on the left, review generated roadmaps and files on the right.</p>
+        </div>
+        <div class="studio-bar__controls">
+          <span class="studio-status" id="sessionStatus">Local workspace (login coming soon)</span>
+          <button type="button" class="btn btn--quiet btn--sm studio-mobile-hist" id="composerHistBtn">sessions</button>
+          <div class="seg studio-mobile-pane" role="group" aria-label="Studio panel view">
+            <button type="button" class="on" id="mobileChatTab" data-mobile-pane="chat">chat</button>
+            <button type="button" id="mobileArtifactsTab" data-mobile-pane="artifacts">artifacts</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+
+      <div class="studio-shell" id="studioShell" data-mobile-pane="chat">
+        <!-- Pane 1 (Left): Sessions Sidebar / Mobile Drawer -->
+        <aside class="drawer studio-sidebar" id="sessionDrawer" aria-label="Saved workspace sessions">
+          <div class="drawer__head">
+            <span class="drawer__title">brief history</span>
+            <button type="button" class="btn btn--quiet btn--compact drawer__close" id="closeDrawerBtn" aria-label="Close sessions drawer">close</button>
+          </div>
+          <button type="button" class="btn btn--outline" id="drawerNewBtn">new brief session</button>
+          <label class="visually-hidden" for="sessionFilter">Filter saved sessions</label>
+          <input type="search" id="sessionFilter" class="drawer__search" placeholder="Filter saved briefs…">
+          <ul class="drawer__list" id="sessionList"></ul>
+          <div class="drawer__foot">
+            <label class="btn btn--quiet file-label" for="drawerFileInput">
+              upload .txt or whatsapp export
+              <input type="file" id="drawerFileInput" accept=".txt,.md,.csv,.log,text/plain">
+            </label>
+            <p class="drawer__account-note">Saved in this browser. Login and cloud sync arrive later.</p>
+            <button type="button" class="btn btn--quiet" disabled title="Account login will be added in a future release">sign in coming soon</button>
+          </div>
+        </aside>
+
+        <!-- Pane 2 (Middle): Multi-turn Chat Stream + Prompt Composer Dock -->
+        <div class="studio-chat" id="dropZone">
+          <div class="chat-stream" id="chatStream">
+            <div class="chat-welcome" id="chatWelcome">
+              <h3>start a verified brief session</h3>
+              <p>Paste a client email, WhatsApp chat, or Hinglish voice note below, or test a sample prompt.</p>
+              <div class="examples" aria-label="Sample client requests">
+                <button type="button" data-ex="0">Vague website</button>
+                <button type="button" data-ex="1">Bakery logo</button>
+                <button type="button" data-ex="2">“Like Zomato”</button>
+                <button type="button" data-ex="3">Clinic site</button>
+                <button type="button" data-ex="4">Hinglish</button>
+                <button type="button" data-ex="5">WhatsApp</button>
+                <button type="button" data-ex="6">Marketing</button>
+                <button type="button" data-ex="7">हिंदी</button>
+              </div>
+            </div>
+
+            <div class="chat-turns" id="chatTurns" hidden></div>
+
+            <div class="chat-result-card" id="chatEvidenceCard" hidden aria-live="polite">
+              <div class="stats-band">
+                <div class="ring" id="ring">
+                  <svg viewBox="0 0 36 36" aria-hidden="true">
+                    <circle cx="18" cy="18" r="15.9" class="bg"/>
+                    <circle cx="18" cy="18" r="15.9" class="fg" id="ringFg"/>
+                  </svg>
+                  <b id="ringN">0%</b>
+                </div>
+                <div class="sx">
+                  <div class="ringLbl">Request completeness</div>
+                  <div id="stats"></div>
+                  <div id="engine" class="engine"></div>
+                  <div id="thread" class="thread"></div>
+                </div>
+                <button type="button" id="aiBtn" class="btn btn--quiet btn--sm" hidden>deep check with AI</button>
+              </div>
+
+              <div class="evidence-inline">
+                <div class="pane-head">
+                  <h3>annotated request and triage</h3>
+                </div>
+                <p class="pane-hint">Hover any highlight or item for its offset.</p>
+                <div id="highlight" class="highlight"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="composer-dock">
+            <div class="composer__bar">
+              <div class="composer__tools">
+                <label class="btn btn--quiet btn--sm file-label" for="fileInput">
+                  attach .txt
+                  <input type="file" id="fileInput" accept=".txt,.md,.csv,.log,text/plain">
+                </label>
+                <label class="date-field">Message date <input type="date" id="msgDate"></label>
+              </div>
+              <label class="switch" title="When rules are unsure, ask the AI. Its answers still pass the quote verifier.">
+                <input type="checkbox" id="aiToggle">
+                <span class="switch__track" aria-hidden="true"></span>
+                <span>AI fallback</span>
+              </label>
+            </div>
+
+            <label class="visually-hidden" for="req">Client request, email, or WhatsApp chat</label>
+            <textarea id="req" class="composer__input" spellcheck="false" placeholder="Paste a client request, WhatsApp chat, or send a client update…"></textarea>
+
+            <div class="composer__foot">
+              <div class="composer__meta">
+                <p id="aiNote" class="composer__note" aria-live="polite">Checking AI fallback status…</p>
+                <span id="charCount" class="composer__count">0 / 20,000 chars</span>
+              </div>
+              <button type="button" id="go" class="btn btn--primary">analyze &amp; generate</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pane 3 (Right): AI Artifacts, Roadmap, Brief, Questions & Downloadable Files -->
+        <aside class="studio-artifacts" aria-label="Generated AI artifacts and files">
+          <div class="artifacts-head">
+            <span class="artifacts-head__title">artifacts &amp; files</span>
+            <div class="seg" role="tablist" aria-label="Workspace layout">
+              <button type="button" role="tab" id="viewSplit" aria-selected="true" class="on" data-view-tab="split">overview</button>
+              <button type="button" role="tab" id="viewEvidence" aria-selected="false" data-view-tab="evidence">roadmap</button>
+              <button type="button" role="tab" id="viewFiles" aria-selected="false" data-view-tab="files">files</button>
+            </div>
+          </div>
+
+          <div class="artifacts-empty" id="artifactsEmpty">
+            <h3>ready for artifacts</h3>
+            <p>Send a request to generate a brief, roadmap, questions, and export files.</p>
+          </div>
+
+          <div class="workspace-out" id="out" hidden>
+            <div class="workspace-panes" id="workspacePanes" data-view="split">
+              <div class="pane-evidence">
+                <div class="artifact-block">
+                  <div class="artifact-head">
+                    <h3>delivery roadmap</h3>
+                  </div>
+                  <div class="roadmap-list" id="roadmapList"></div>
+                </div>
+
+                <div class="artifact-block">
+                  <div class="artifact-head">
+                    <h3>scope triage</h3>
+                  </div>
+                  <div class="cols">
+                    <div class="col"><h3 class="c">Confirmed <span id="nC">0</span></h3><div id="colC"></div></div>
+                    <div class="col"><h3 class="u">Unclear <span id="nU">0</span></h3><div id="colU"></div></div>
+                    <div class="col"><h3 class="m">Missing <span id="nM">0</span></h3><div id="colM"></div></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pane-artifacts">
+                <div class="artifact-block">
+                  <div class="artifact-head">
+                    <h3>verified brief (confirmed only)</h3>
+                    <div class="artifact-actions">
+                      <button type="button" id="regen" class="btn btn--quiet btn--sm" hidden>regenerate</button>
+                      <button type="button" id="copyB" class="btn btn--quiet btn--sm">copy</button>
+                      <button type="button" id="dlB" class="btn btn--quiet btn--sm">download .md</button>
+                    </div>
+                  </div>
+                  <label class="visually-hidden" for="brief">Verified project brief</label>
+                  <textarea id="brief" class="out"></textarea>
+                </div>
+
+                <div class="artifact-block">
+                  <div class="artifact-head">
+                    <h3>questions to send</h3>
+                    <div class="artifact-actions">
+                      <span class="seg seg--compact" role="group" aria-label="Question language">
+                        <button type="button" id="lEn" class="on">English</button>
+                        <button type="button" id="lHi">Hinglish</button>
+                      </span>
+                      <button type="button" id="copyQ" class="btn btn--quiet btn--sm">copy</button>
+                      <a id="waQ" target="_blank" rel="noopener" class="btn btn--quiet btn--sm">whatsapp</a>
+                    </div>
+                  </div>
+                  <label class="visually-hidden" for="questions">Clarifying questions to send</label>
+                  <textarea id="questions" class="out"></textarea>
+                </div>
+
+                <div class="artifact-block">
+                  <div class="artifact-head">
+                    <h3>export result files</h3>
+                  </div>
+                  <div class="export-grid">
+                    <button type="button" class="export-btn" id="dlMdQuick">
+                      <strong>project-brief.md</strong>
+                      <span>Verified markdown scope</span>
+                    </button>
+                    <button type="button" class="export-btn" id="dlQ">
+                      <strong>clarifying-questions.txt</strong>
+                      <span>Client questions file</span>
+                    </button>
+                    <button type="button" class="export-btn" id="dlJ">
+                      <strong>brief-analysis.json</strong>
+                      <span>Slots, quotes, offsets</span>
+                    </button>
+                    <button type="button" class="export-btn" id="dlH">
+                      <strong>client-report.html</strong>
+                      <span>Printable HTML report</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
   </section>
 
-  <section class="card how" id="how">
-    <h2>How it stays honest</h2>
-    <div class="howGrid">
-      <div><b>Evidence-first</b><p>Every Confirmed or Unclear point stores the exact quote and its character position.</p></div>
-      <div><b>Quote verifier</b><p>Each quote is re-checked against the client’s words. Paraphrases, guesses and the freelancer’s own lines are blocked, including anything the AI proposes.</p></div>
-      <div><b>Brief from Confirmed only</b><p>The brief never sees guesses, so it can’t invent a page count, a price or a deadline.</p></div>
-      <div><b>Fixed decision slots</b><p>Missing items come from a 12-slot checklist (deliverable, scope, deadline, budget, revisions, definition of done…), adapted to the kind of job.</p></div>
-      <div><b>Rules first, AI as fallback</b><p>Rules answer most requests instantly and offline. The AI is used only when rules are unsure and the AI switch is on, and its answers are cached so the same request never costs twice.</p></div>
-      <div><b>Learns your clients’ words</b><p>Add a vague word the AI found to your dictionary, and the rules catch it next time without AI. Stored only in your browser.</p></div>
+  <!-- Benchmark Strip -->
+  <section class="band band--surface band--tight" aria-labelledby="benchHeading">
+    <div class="container">
+      <div class="section-head">
+        <h2 id="benchHeading">measured across forty-two requests</h2>
+        <p class="lead">From the bundled benchmark suite.</p>
+      </div>
+      <dl class="figures">
+        <div>
+          <dt>quotes verified at exact offsets</dt>
+          <dd class="figure-accent">100%</dd>
+        </div>
+        <div>
+          <dt>invented facts in briefs</dt>
+          <dd>0</dd>
+        </div>
+        <div>
+          <dt>offline engine runtime</dt>
+          <dd>17 ms</dd>
+        </div>
+      </dl>
     </div>
-    <p class="hint small" id="dictInfo"></p>
+  </section>
+
+  <!-- Interactive Tour -->
+  <section class="band" aria-labelledby="tourHeading">
+    <div class="container">
+      <div class="switcher-bar">
+        <div>
+          <h2 id="tourHeading">messy messages into clean scope</h2>
+          <p class="lead">Inspect how signal separates from noise.</p>
+        </div>
+        <div class="seg" role="tablist" aria-label="Client message examples">
+          <button type="button" role="tab" id="tourTab0" aria-selected="true" aria-controls="tourPanel0" class="on" data-tour-tab="0">WhatsApp chat</button>
+          <button type="button" role="tab" id="tourTab1" aria-selected="false" aria-controls="tourPanel1" tabindex="-1" data-tour-tab="1">Hinglish and हिंदी</button>
+          <button type="button" role="tab" id="tourTab2" aria-selected="false" aria-controls="tourPanel2" tabindex="-1" data-tour-tab="2">Scope limits</button>
+        </div>
+      </div>
+
+      <div class="tour-panel" role="tabpanel" id="tourPanel0" aria-labelledby="tourTab0">
+        <div class="tour-raw">
+          <pre>08/12/2026, 10:15 pm - Rohit Sharma: Hey, I need a website for my restaurant, something modern
+08/12/2026, 10:16 pm - Aman: Sure! How many pages, and what budget?
+08/12/2026, 10:20 pm - Rohit Sharma: 4 pages - home, menu, gallery, contact. Online ordering bhi chahiye. Budget 20k
+08/12/2026, 10:24 pm - Rohit Sharma: Actually budget 25k max. kal tak ho jayega?</pre>
+          <button type="button" class="btn btn--quiet" data-load-tour="0">open in studio</button>
+        </div>
+        <dl class="tour-result">
+          <div class="tour-row"><dt>Freelancer filter</dt><dd>Aman’s lines are ignored; only Rohit’s words count.</dd></div>
+          <div class="tour-row"><dt>Budget override</dt><dd>“20k” becomes superseded; “25k max” becomes Confirmed.</dd></div>
+          <div class="tour-row"><dt>Vague and relative</dt><dd>“modern” and “kal tak” move to Unclear with questions.</dd></div>
+        </dl>
+      </div>
+
+      <div class="tour-panel" role="tabpanel" id="tourPanel1" aria-labelledby="tourTab1" hidden>
+        <div class="tour-raw">
+          <pre>नमस्ते, मुझे अपनी कपड़ों की दुकान के लिए एक वेबसाइट चाहिए। डिज़ाइन अच्छा और आधुनिक होना चाहिए। जल्दी चाहिए। बजट 20 हज़ार है।</pre>
+          <button type="button" class="btn btn--quiet" data-load-tour="1">open in studio</button>
+        </div>
+        <dl class="tour-result">
+          <div class="tour-row"><dt>Devanagari rules</dt><dd>Captures “वेबसाइट” and “20 हज़ार” at exact offsets.</dd></div>
+          <div class="tour-row"><dt>Subjective wording</dt><dd>“अच्छा और आधुनिक” and “जल्दी” become Unclear items.</dd></div>
+          <div class="tour-row"><dt>Hinglish reply</dt><dd>Switches clarifying questions between English and Hinglish.</dd></div>
+        </dl>
+      </div>
+
+      <div class="tour-panel" role="tabpanel" id="tourPanel2" aria-labelledby="tourTab2" hidden>
+        <div class="tour-raw">
+          <pre>Need a simple website for my bakery. No login needed and we don't want online payments. Maybe later we can add a mobile app. Just a contact form.</pre>
+          <button type="button" class="btn btn--quiet" data-load-tour="2">open in studio</button>
+        </div>
+        <dl class="tour-result">
+          <div class="tour-row"><dt>Out of scope</dt><dd>“login” and “online payments” are Excluded, never Confirmed.</dd></div>
+          <div class="tour-row"><dt>Later / optional</dt><dd>“mobile app” moves to Later / optional.</dd></div>
+          <div class="tour-row"><dt>Confirmed scope</dt><dd>Only “website” and “contact form” enter Confirmed scope.</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <!-- Live Proof -->
+  <section class="band band--surface" id="proof">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <h2>proof, measured, not claimed</h2>
+          <p class="lead">Run the 42-request suite and tamper test live.</p>
+        </div>
+        <div class="proof-actions">
+          <button type="button" id="runEval" class="btn btn--outline">run evaluation (42 requests)</button>
+          <button type="button" id="tamper" class="btn btn--quiet">tamper test</button>
+        </div>
+      </div>
+
+      <div class="scroll">
+        <table class="ev ev--stacked">
+          <thead>
+            <tr>
+              <th>Metric</th>
+              <th class="num">Target</th>
+              <th class="num">Set A (20)</th>
+              <th class="num">Set B blind</th>
+              <th class="num">Set B now</th>
+              <th class="num">Set C (12)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th>Quotes verbatim</th><td class="num" data-label="Target">100%</td><td class="num pass" data-label="Set A (20)">100%</td><td class="num pass" data-label="Set B blind">100%</td><td class="num pass" data-label="Set B now">100%</td><td class="num pass" data-label="Set C (12)">100%</td></tr>
+            <tr><th>Invented facts</th><td class="num" data-label="Target">0</td><td class="num pass" data-label="Set A (20)">0</td><td class="num pass" data-label="Set B blind">0</td><td class="num pass" data-label="Set B now">0</td><td class="num pass" data-label="Set C (12)">0</td></tr>
+            <tr><th>Vague-term recall</th><td class="num" data-label="Target">&gt;= 85%</td><td class="num pass" data-label="Set A (20)">100%</td><td class="num fail" data-label="Set B blind">55.6%</td><td class="num pass" data-label="Set B now">94.4%</td><td class="num pass" data-label="Set C (12)">100%</td></tr>
+            <tr><th>Confirmed precision</th><td class="num" data-label="Target">&gt;= 90%</td><td class="num pass" data-label="Set A (20)">100%</td><td class="num pass" data-label="Set B blind">96.9%</td><td class="num pass" data-label="Set B now">97.4%</td><td class="num pass" data-label="Set C (12)">100%</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="tamperOut"></div>
+      <div id="evalOut"></div>
+    </div>
+  </section>
+
+  <!-- How It Stays Honest -->
+  <section class="band" id="how">
+    <div class="container">
+      <div class="section-head">
+        <h2>how it stays honest</h2>
+        <p class="lead">Six checks enforced before any line enters a brief.</p>
+      </div>
+
+      <div class="honesty-rows">
+        <div class="honesty-row">
+          <h3>evidence first</h3>
+          <p>Every point stores its quote and exact character offsets.</p>
+        </div>
+        <div class="honesty-row">
+          <h3>quote verifier</h3>
+          <p>Paraphrases, guesses, and freelancer lines are blocked.</p>
+        </div>
+        <div class="honesty-row">
+          <h3>confirmed only</h3>
+          <p>Briefs read only confirmed details, never AI guesses.</p>
+        </div>
+        <div class="honesty-row">
+          <h3>decision slots</h3>
+          <p>Missing gaps follow a 12-slot checklist per job type.</p>
+        </div>
+        <div class="honesty-row">
+          <h3>rules first, AI fallback</h3>
+          <p>Rules run offline; AI runs only when rules are unsure.</p>
+        </div>
+        <div class="honesty-row">
+          <h3>learns client terms</h3>
+          <p>Save vague phrases locally so rules catch them offline.</p>
+        </div>
+      </div>
+
+      <div class="dict-bar">
+        <p id="dictInfo"></p>
+        <button type="button" class="btn btn--quiet btn--sm" id="clearDictBtn" hidden>clear learned words</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Deployment Close -->
+  <section class="band band--surface band--tight">
+    <div class="container">
+      <div class="section-head">
+        <h2>ready for browser, node, or cloud</h2>
+        <p class="lead">Run offline free, or connect OpenRouter, Gemini, Groq, or Ollama.</p>
+      </div>
+      <div class="deploy-grid">
+        <div>
+          <h3>browser offline</h3>
+          <p>Local sessions and dictionary in your browser.</p>
+        </div>
+        <div>
+          <h3>node and docker</h3>
+          <p>Zero-dependency server with gzip, ETags, and /healthz.</p>
+        </div>
+        <div>
+          <h3>vercel serverless</h3>
+          <p>PII-masked api/analyze.js ready for cloud deploys.</p>
+        </div>
+      </div>
+      <a class="btn btn--outline" href="#app">open AI studio</a>
+    </div>
   </section>
 </main>
-<footer>BriefReady · Team CodeHelper · CodeCrafters India 2026</footer>
+
+<footer class="mast-footer">
+  <div class="container">
+    <div class="mast-footer__top">
+      <span class="mast-footer__wordmark">briefready</span>
+      <nav class="mast-footer__links" aria-label="Footer">
+        <a href="#app">ai studio</a>
+        <a href="#proof">live proof</a>
+        <a href="#how">how it works</a>
+      </nav>
+    </div>
+    <div class="mast-footer__bottom">
+      <span>BriefReady by Team CodeHelper, CodeCrafters India 2026</span>
+      <span>Verified project briefs without invented facts</span>
+    </div>
+  </div>
+</footer>
+
 <script src="engine.js"></script>
 <script src="evalset.js"></script>
 <script src="app.js"></script>
+<script>window.hallmarkSlots = (m) => { for (const [k, v] of Object.entries(m)) { const s = document.querySelector(`[data-slot="${k}"]`); if (!s) continue; const im = new Image(); im.src = typeof v === 'string' ? v : v.src; im.alt = (typeof v === 'object' && v.alt) || s.dataset.alt || ''; s.querySelectorAll(':scope > img').forEach((o) => o.remove()); s.prepend(im); } };
+document.querySelectorAll('[data-slot] img').forEach((i) => { if (i.complete && !i.naturalWidth) i.remove(); else i.addEventListener('error', () => i.remove(), { once: true }); });</script>
 </body>
 </html>

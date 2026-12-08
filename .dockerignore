@@ -2,8 +2,10 @@
 .env.*
 !.env.example
 node_modules
+.next
 .vercel
 .git
 test
 *.md
 Dockerfile
+.hallmark

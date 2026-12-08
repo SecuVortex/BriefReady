@@ -1,23 +1,25 @@
-# Render Blueprint — New + → Blueprint → select this repo.
+# Render Blueprint — New + -> Blueprint -> select this repo.
 services:
   - type: web
     name: briefready
     runtime: node
     plan: free
-    buildCommand: npm install --omit=dev --no-audit --no-fund
+    buildCommand: npm ci --include=dev --no-audit --no-fund && npm run build
     startCommand: npm start
-    healthCheckPath: /healthz
+    healthCheckPath: /api/health
     autoDeploy: true
     envVars:
       - key: NODE_ENV
         value: production
-      - key: LOG_LEVEL
-        value: info
-      - key: RATE_LIMIT_PER_MIN
-        value: "20"
       - key: NODE_VERSION
         value: "20"
-      - key: GEMINI_API_KEY   # optional, free: aistudio.google.com/apikey
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      - key: APP_ID
+        value: briefready
+      - key: DEMO_USER_ID
+        value: demo-user
+      - key: THESYS_API_KEY   # Recommended OpenUI Gateway: https://docs.openui.com
         sync: false
-      - key: GROQ_API_KEY     # optional, free: console.groq.com/keys
+      - key: OPENROUTER_API_KEY
         sync: false

@@ -212,10 +212,16 @@ test('server: health, static, security, validation, rate limit, AI fallback', as
 });
 
 test('vercel wrapper uses the same validation', async () => {
-  delete process.env.OPENAI_BASE_URL;
-  const fn = require('../api/analyze.js');
-  const call = req => new Promise(resolve => { const res = { headers: {}, setHeader(k, v) { this.headers[k] = v; }, status(c) { this.code = c; return this; }, json(b) { resolve({ code: this.code, body: b }); } }; fn(req, res); });
-  assert.deepEqual((await call({ method: 'GET' })).body, { enabled: false });
-  assert.equal((await call({ method: 'POST', body: { text: 'x' } })).code, 503);
-  assert.equal((await call({ method: 'DELETE' })).code, 405);
+  const keys = ['OPENAI_BASE_URL', 'OPENROUTER_API_KEY', 'GEMINI_API_KEY', 'GROQ_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY'];
+  const saved = Object.fromEntries(keys.map(k => [k, process.env[k]]));
+  for (const k of keys) delete process.env[k];
+  try {
+    const fn = require('../api/analyze.js');
+    const call = req => new Promise(resolve => { const res = { headers: {}, setHeader(k, v) { this.headers[k] = v; }, status(c) { this.code = c; return this; }, json(b) { resolve({ code: this.code, body: b }); } }; fn(req, res); });
+    assert.deepEqual((await call({ method: 'GET' })).body, { enabled: false });
+    assert.equal((await call({ method: 'POST', body: { text: 'x' } })).code, 503);
+    assert.equal((await call({ method: 'DELETE' })).code, 405);
+  } finally {
+    for (const k of keys) if (saved[k] !== undefined) process.env[k] = saved[k];
+  }
 });
