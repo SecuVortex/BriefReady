@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BriefReady — verified project briefs</title>
+<meta name="claude:search" content="BriefReady is a browser tool for freelancers: paste a client request or WhatsApp chat and it shows Confirmed, Unclear and Missing points, each tied to an exact quote. It drafts clarification questions in English or Hinglish and a project brief built only from confirmed details. Stone-and-brick editorial design with a three-column review board, completeness score and live evaluation.">
+<meta name="description" content="Paste a client request. See what is Confirmed, Unclear and Missing — every point tied to the client's own words. Rules first, AI only as a verified fallback.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">BR</span><b>BriefReady</b></div>
+  <nav><a href="#app">Review</a><a href="#proof">Proof</a><a href="#how">How it works</a></nav>
+  <span class="privacy">Runs in your browser · nothing stored on a server</span>
+</header>
+
+<section class="hero band">
+  <div class="heroTxt">
+    <h1>Know what the client <em>actually</em> said before you quote.</h1>
+    <p class="lede">Paste a client message or a whole WhatsApp chat. BriefReady separates what is <b class="tc">confirmed</b>, what is <b class="tu">unclear</b> and what is <b class="tm">missing</b>, and ties every point to the client’s exact words. The brief it writes contains nothing the client didn’t say.</p>
+    <ul class="pipe">
+      <li><span>1</span>Cache<small>seen before → instant</small></li>
+      <li><span>2</span>Rule engine<small>17 ms, offline, explainable</small></li>
+      <li><span>3</span>AI fallback<small>only when rules are unsure</small></li>
+      <li class="v"><span>✓</span>Quote verifier<small>blocks anything not in the text</small></li>
+    </ul>
+  </div>
+</section>
+
+<main id="app">
+  <section class="card input">
+    <div class="row between">
+      <h2><span class="n">1</span>Paste the client’s request</h2>
+      <div class="examples" aria-label="Examples">
+        <button data-ex="0">Vague website</button>
+        <button data-ex="1">Bakery logo</button>
+        <button data-ex="2">“Like Zomato”</button>
+        <button data-ex="3">Detailed clinic site</button>
+        <button data-ex="4">Hinglish</button>
+        <button data-ex="5">WhatsApp chat</button>
+        <button data-ex="6">Marketing</button>
+        <button data-ex="7">हिंदी</button>
+      </div>
+    </div>
+    <textarea id="req" spellcheck="false" placeholder="Paste an email, a WhatsApp message, or an exported WhatsApp chat (More → Export chat → Without media)…"></textarea>
+    <div class="row between">
+      <label class="date">Message sent on <input type="date" id="msgDate"></label>
+      <div class="row">
+        <label class="switch" title="When rules are unsure, ask the AI. Its answers still pass the quote verifier."><input type="checkbox" id="aiToggle"><span></span>AI fallback</label>
+        <button id="go" class="primary">Review request</button>
+      </div>
+    </div>
+    <p id="aiNote" class="hint small"></p>
+  </section>
+
+  <section id="out" hidden>
+    <div class="stats">
+      <div class="ring" id="ring"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9" class="bg"/><circle cx="18" cy="18" r="15.9" class="fg" id="ringFg"/></svg><b id="ringN">0%</b></div>
+      <div class="sx">
+        <div class="ringLbl">Request completeness</div>
+        <div id="stats"></div>
+        <div id="engine" class="engine"></div>
+        <div id="thread" class="thread"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row between"><h2><span class="n">2</span>Review — what did the client actually say?</h2><button id="aiBtn" class="ghost" hidden>Deep check with AI</button></div>
+      <p class="hint">Highlights show the exact words each point comes from. Hover to link text and cards. Relabel anything the engine got wrong.</p>
+      <div id="highlight" class="highlight"></div>
+      <div class="cols">
+        <div class="col"><h3 class="c">Confirmed <span id="nC"></span></h3><div id="colC"></div></div>
+        <div class="col"><h3 class="u">Unclear <span id="nU"></span></h3><div id="colU"></div></div>
+        <div class="col"><h3 class="m">Missing <span id="nM"></span></h3><div id="colM"></div></div>
+      </div>
+    </div>
+
+    <div class="two">
+      <div class="card">
+        <div class="row between"><h2><span class="n">3</span>Questions to send</h2>
+          <div class="row tight"><span class="seg"><button id="lEn" class="on">English</button><button id="lHi">Hinglish</button></span><button id="copyQ">Copy</button><a id="waQ" target="_blank" rel="noopener" class="btn">WhatsApp</a></div></div>
+        <textarea id="questions" class="out"></textarea>
+      </div>
+      <div class="card">
+        <div class="row between"><h2><span class="n">4</span>Brief <small>confirmed only</small></h2>
+          <div class="row tight"><button id="regen" hidden>Regenerate</button><button id="copyB">Copy</button><button id="dlB">Download .md</button></div></div>
+        <textarea id="brief" class="out"></textarea>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="proof">
+    <div class="row between"><h2>Proof — measured, not claimed</h2>
+      <div class="row tight"><button id="runEval" class="primary">Run evaluation (42 requests)</button><button id="tamper">Tamper test</button></div></div>
+    <p class="hint">Runs the same engine on our hand-labelled test set, live in your browser. Set A (20) was used to build the rules. Set B (10) was written after the rules were frozen and scored blind once. That blind score is shown honestly; set B was then used to fix the gaps.</p>
+    <div id="tamperOut"></div>
+    <div id="evalOut"></div>
+  </section>
+
+  <section class="card how" id="how">
+    <h2>How it stays honest</h2>
+    <div class="howGrid">
+      <div><b>Evidence-first</b><p>Every Confirmed or Unclear point stores the exact quote and its character position.</p></div>
+      <div><b>Quote verifier</b><p>Each quote is re-checked against the client’s words. Paraphrases, guesses and the freelancer’s own lines are blocked, including anything the AI proposes.</p></div>
+      <div><b>Brief from Confirmed only</b><p>The brief never sees guesses, so it can’t invent a page count, a price or a deadline.</p></div>
+      <div><b>Fixed decision slots</b><p>Missing items come from a 12-slot checklist (deliverable, scope, deadline, budget, revisions, definition of done…), adapted to the kind of job.</p></div>
+      <div><b>Rules first, AI as fallback</b><p>Rules answer most requests instantly and offline. The AI is used only when rules are unsure and the AI switch is on, and its answers are cached so the same request never costs twice.</p></div>
+      <div><b>Learns your clients’ words</b><p>Add a vague word the AI found to your dictionary, and the rules catch it next time without AI. Stored only in your browser.</p></div>
+    </div>
+    <p class="hint small" id="dictInfo"></p>
+  </section>
+</main>
+<footer>BriefReady · Team CodeHelper · CodeCrafters India 2026</footer>
+<script src="engine.js"></script>
+<script src="evalset.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

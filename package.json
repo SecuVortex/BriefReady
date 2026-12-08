@@ -1,0 +1,16 @@
+{
+  "name": "briefready",
+  "version": "4.0.0",
+  "private": true,
+  "description": "Turn messy client requests into verified project briefs — Confirmed / Unclear / Missing, every point tied to the client's own words.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node test/run.js",
+    "eval": "node evalset.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {},
+  "license": "MIT"
+}
