@@ -1,4 +1,4 @@
-# AGENTS.md — rules for AI coding agents working on BriefReady
+# AGENTS.md — rules for AI coding agents working on BriefReady.
 
 Read this before changing code. These rules protect the product's one promise: **nothing reaches the brief that the client did not say.**
 
