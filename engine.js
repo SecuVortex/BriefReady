@@ -42,7 +42,7 @@
   const ABS_DATE = new RegExp(`\\b(?:\\d{1,2}(?:st|nd|rd|th)?\\s+${MONTH}(?:,?\\s+\\d{4})?|${MONTH}\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?|\\d{1,2}[\\/.-]\\d{1,2}[\\/.-]\\d{2,4})\\b`, 'gi');
   const DEADLINE_CUE = /\b(by|before|deadline|due|till|until|deliver|ready|launch|live|need(?:ed)? (?:it|this)?|submit|complete|finish|tak|chahiye|timeline)\b|तक|चाहिए|डेडलाइन|पहले/i;
   // A date in these sentences is about something else (feedback, a call, the event itself), not the deadline.
-  const NOT_DEADLINE = /\b(feedback|reply|respond|response|call|meeting|discuss|talk|fest|festival|event|wedding|party|ceremony|function|exhibition|conference|birthday)\b/i;
+  const NOT_DEADLINE = /\b(?:i|we)\s+(?:can|will|'ll|shall|would)\s+(?:share|send|provide|give|upload|email)\b|\b(feedback|reply|respond|response|call|meeting|discuss|talk|fest|festival|event|wedding|party|ceremony|function|exhibition|conference|birthday)\b/i;
   const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
   const REL_DATE = /\b(?:(?:by|on|before|till|until)\s+)?(?:(next|this|coming)\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)\b|\b(tomorrow|day after tomorrow|tonight|today|end of (?:the |this |next )?(?:week|month)|next week|next month|this week(?:end)?|in\s+\d+\s+(?:days?|weeks?|months?)|within\s+(?:\d+|a|one|two|three)\s+(?:days?|weeks?|months?)|kal tak|parso tak|parson tak|agle hafte(?: tak)?|is hafte(?: tak)?|agle mahine(?: tak)?|mahine ke end tak|\d+\s+din(?: mein| me| tak)?)\b/gi;
   const AMOUNT = /(?:₹|rs\.?|inr|\$|usd|€|£)\s?\d[\d,]*(?:\.\d+)?\s*(?:k|lakhs?|lacs?|l|thousand)?(?:\s*-\s*\d[\d,]*\s*(?:k|lakhs?)?)?\b|\b\d[\d,]*\s*(?:hazaar|hazar|hajar|hazār)\b|\b\d[\d,]*(?:\.\d+)?\s*(?:k|lakhs?|lacs?|thousand)?\s*(?:rs\b|rupees|inr|usd|dollars|\/-)/gi;
@@ -75,7 +75,7 @@
   );
   // Small local "NLP" layer: catch misspelled vague words (Damerau–Levenshtein ≤ 1, or ≤ 2 for long words).
   const FUZZY = { modern: 'style', attractive: 'style', beautiful: 'style', elegant: 'style', stylish: 'style', premium: 'style', creative: 'style', minimal: 'style', professional: 'quality', urgent: 'urgency', urgently: 'urgency', quickly: 'urgency', immediately: 'urgency', affordable: 'budget', reasonable: 'budget' };
-  const FUZZY_OK = new Set(['simply', 'sample', 'single', 'models', 'modest', 'modem', 'modems', 'modern', 'urgency', 'attraction', 'attractions', 'attracted', 'attracts', 'elements', 'element', 'premise', 'premises', 'premiere', 'premier', 'creature', 'creatures', 'creation', 'creating', 'created', 'creator', 'creators', 'quietly', 'quickly', 'immediate', 'beautify', 'minimum', 'minimal', 'eligant', 'reasons', 'seasonable', 'treasonable', 'urge', 'argent', 'regent', 'stylist', 'stylists', 'premiums', 'professionals', 'modernize', 'modernise']);
+  const FUZZY_OK = new Set(['create', 'creates', 'creating', 'creation', 'creations', 'crate', 'crates', 'simply', 'sample', 'single', 'models', 'modest', 'modem', 'modems', 'modern', 'urgency', 'attraction', 'attractions', 'attracted', 'attracts', 'elements', 'element', 'premise', 'premises', 'premiere', 'premier', 'creature', 'creatures', 'creation', 'creating', 'created', 'creator', 'creators', 'quietly', 'quickly', 'immediate', 'beautify', 'minimum', 'minimal', 'eligant', 'reasons', 'seasonable', 'treasonable', 'urge', 'argent', 'regent', 'stylist', 'stylists', 'premiums', 'professionals', 'modernize', 'modernise']);
   function osa(a, b) {
     const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
     for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
@@ -164,7 +164,19 @@
     for (const line of text.split('\n')) { const m = line.match(NAMED); if (m && !FIELD.test(m[1].trim()) && !WA.test(line)) counts.set(m[1].trim(), (counts.get(m[1].trim()) || 0) + 1); }
     return counts.size >= 2 ? new Set(counts.keys()) : null;
   }
+  // "Client: … Me: … Client: …" pasted on ONE line: split at the inline speaker tags.
+  const INLINE = /(?:^|(?<=[.!?]\s{1,3})|(?<=\s))(client|customer|me|you|freelancer|designer|developer|agency)\s*:\s/gi;
+  function inlineThread(text) {
+    const tags = [...text.matchAll(INLINE)];
+    const kinds = new Set(tags.map(t => FREELANCER.test(t[1]) ? 'f' : 'c'));
+    if (tags.length < 2 || kinds.size < 2) return null;
+    const segs = [];
+    if (tags[0].index > 0) segs.push({ start: 0, hend: 0, end: tags[0].index, speaker: null, isClient: true, date: null });
+    tags.forEach((t, i) => segs.push({ start: t.index, hend: t.index + t[0].length, end: i + 1 < tags.length ? tags[i + 1].index : text.length, speaker: t[1], isClient: !FREELANCER.test(t[1]), date: null }));
+    return { isThread: true, client: 'Client', segs };
+  }
   function parseThread(text) {
+    if (!/\n/.test(text.trim())) { const it = inlineThread(text); if (it) return it; }
     const named = namedSpeakers(text);
     const lines = []; const re = /[^\n]*(?:\n|$)/g; let m;
     while ((m = re.exec(text)) && m[0] !== '') lines.push({ start: m.index, text: m[0] });
@@ -221,17 +233,20 @@
     for (const { m, k } of dels) {
       const span = { start: m.index, end: m.index + m[0].length };
       if (delSpans.some(d => overlaps(d, span))) continue;
-      const after = T.slice(span.end).match(/^[ \t]+for[ \t]+(?:my|our|a|an|the)[ \t]+[\w'-]+(?:[ \t]+(?!by\b|in\b|and\b|with\b|on\b|or\b)[\w'-]+)?/i);
+      const after = T.slice(span.end).match(/^[ \t]+for[ \t]+(?:my|our|a|an|the)[ \t]+[\w'-]+(?:[ \t]+(?!by\b|in\b|and\b|with\b|on\b|or\b|very\b|really\b|asap\b|urgently\b|quickly\b|please\b|soon\b|now\b|also\b|too\b)[\w'-]+)?/i);
       const mm = { index: m.index, 0: m[0] + (after ? after[0] : '') };
       delSpans.push({ start: span.start, end: span.start + mm[0].length, k });
       push('confirmed', 'deliverable', mm, { value: cap(mm[0].trim()), kind: k });
     }
     if (delSpans.length) kind = delSpans[0].k; // provisional; final job type is decided after the context pass
 
+    // text of the previous chat message (e.g. the freelancer asked "What pages?")
+    const prevSegText = pos => { const g = thread.segs.findIndex(x => pos >= x.start && pos < x.end); return g > 0 ? text.slice(thread.segs[g - 1].start, thread.segs[g - 1].end) : ''; };
     for (const m of all(SCOPE_COUNT, T)) push('confirmed', 'scope', m, { value: m[0] });
     for (const s of sents) {
       const seg = T.slice(s.start, s.end);
-      if (/\bpages?\b/i.test(seg)) { const names = all(PAGE_NAMES, seg); if (names.length >= 2) {
+      const names = all(PAGE_NAMES, seg);
+      if (names.length >= 2 && (/\bpages?\b/i.test(seg) || /\bpages?\b/i.test(prevSegText(s.start + names[0].index)))) { {
         const a = names[0].index, b = names[names.length - 1].index + names[names.length - 1][0].length;
         push('confirmed', 'scope', { index: s.start + a, 0: seg.slice(a, b) }, { value: 'Pages: ' + names.map(n => cap(n[0])).join(', ') }); } }
     }
@@ -259,7 +274,7 @@
       .concat(all(hw('(?:₹\\s?)?\\d[\\d,]*\\s*(?:हज़ार|हजार|लाख)'), T))
       .concat(all(/\b\d[\d,]*(?:\.\d+)?\s?(?:k|lakhs?|lacs?)\b/gi, T).filter(m => { const s = sentenceOf(sents, m.index); return BUDGET_CUE.test(T.slice(s.start, s.end)) || BUDGET_CUE.test(prevText(m.index)); }));
     // approximate or capped amounts keep their qualifier in the quote ("under 5k", "around 30k", "up to 8,000 max")
-    const APPROX_AMT = /\b(?:around|about|approx(?:imately)?\.?|roughly|under|below|less than|within|up ?to|max(?:imum)?|not more than|at most|lagbhag|takreeban|लगभग|करीब)\s*(?:₹|rs\.?\s?|inr\s?)?\d[\d,]*(?:\.\d+)?\s*(?:k|lakhs?|lacs?|thousand|hazaar|hazar|हज़ार|हजार|लाख|rupees|rs)?(?:\s*(?:max(?:imum)?|tak|तक))?(?![\w\d])/gi;
+    const APPROX_AMT = /\b(?:around|about|approx(?:imately)?\.?|roughly|under|below|less than|within|up ?to|max(?:imum)?|not more than|at most|lagbhag|takreeban|(?:do not|don'?t|not to|should not|shouldn'?t|must not|please do not)\s+(?:cross|exceed|go (?:above|beyond|over))|not exceed|लगभग|करीब)\s*(?:₹|rs\.?\s?|inr\s?)?\d[\d,]*(?:\.\d+)?\s*(?:k|lakhs?|lacs?|thousand|hazaar|hazar|हज़ार|हजार|लाख|rupees|rs)?(?:\s*(?:max(?:imum)?|tak|तक))?(?![\w\d])/gi;
     for (const m of all(/\b\d[\d,]*(?:\.\d+)?\s?(?:k|lakhs?|lacs?|thousand|hazaar|hazar|rupees|rs)\s*(?:max(?:imum)?|tak|approx\.?)(?![\w])|(?:₹\s?)?\d[\d,]*\s*(?:हज़ार|हजार|लाख)\s*तक/giu, T))
       amounts.push(Object.assign([m[0]], { index: m.index, approx: true }));
     for (const m of all(APPROX_AMT, T)) {
@@ -269,7 +284,8 @@
       if (!hasUnit && !BUDGET_CUE.test(seg) && !BUDGET_CUE.test(T.slice(Math.max(0, s.start - 120), s.start)) && !/max|tak|तक/i.test(m[0])) continue;
       amounts.push(Object.assign([m[0]], { index: m.index, approx: true }));
     }
-    for (const m of amounts) push('confirmed', 'budget', m, { value: m[0].replace(/[\s,;:]+$/, ''), amount: true, approx: !!m.approx, note: m.approx ? 'Approximate or capped amount — confirm the exact figure.' : undefined });
+    const capWord = q => /\b(under|below|less than|within|up ?to|max|not more|at most|cross|exceed|tak)\b|तक/i.test(q);
+    for (const m of amounts) push('confirmed', 'budget', m, { value: m[0].replace(/[\s,;:]+$/, ''), amount: true, approx: !!m.approx, qualifier: m.approx ? (capWord(m[0]) ? 'max' : 'target') : 'exact', note: m.approx ? (capWord(m[0]) ? 'Upper limit (hard cap).' : 'Approximate target — confirm the exact figure.') : undefined });
     for (const m of all(/\b(?:\d{1,3}\s?%\s*(?:advance|upfront|in advance)|advance payment|half (?:in )?advance|pay(?:ment)? (?:on|after) delivery|milestone payments?)\b/gi, T))
       push('confirmed', 'budget', m, { value: 'Payment terms: ' + m[0] });
 
@@ -340,8 +356,12 @@
 
     // De-duplicate
     const seen = new Set();
-    const deduped = items.filter(it => { const k = it.label + it.slot + it.start + ':' + it.end; if (seen.has(k)) return false; seen.add(k); return true; });
+    let deduped = items.filter(it => { const k = it.label + it.slot + it.start + ':' + it.end; if (seen.has(k)) return false; seen.add(k); return true; });
     const pageSpans = deduped.filter(it => it.slot === 'scope' && /^Pages:/.test(it.value || ''));
+    // "We will send photos, logo and price list": the logo is the client's material, not the thing to build
+    const supplied = deduped.filter(it => it.slot === 'content' && it.label === 'confirmed');
+    const SUPPLY = /\b(?:i|we)\s*(?:'ll|will|can|shall|would)?\s+(?:send|provide|share|give|supply|upload|email)\b/i;
+    deduped = deduped.filter(it => !(it.slot === 'deliverable' && (supplied.some(c => overlaps(c, it)) || SUPPLY.test(T.slice(sentenceOf(sents, it.start).start, it.start)))));
     let final = deduped.filter(it => !(it.label === 'confirmed' && deduped.some(o => o !== it && o.label === 'confirmed' && o.slot === it.slot && o.start <= it.start && o.end >= it.end && (o.end - o.start) > (it.end - it.start))))
       .filter(it => !(it.slot === 'features' && pageSpans.some(p => overlaps(p, it))))
       .filter(it => !(it.slot === 'budget' && it.amount && deduped.some(o => o !== it && o.slot === 'budget' && o.amount && overlaps(o, it) && (o.end - o.start) > (it.end - it.start))));
@@ -387,7 +407,7 @@
 
     // Conflicts: two different deadlines / amounts. Same message => both Unclear. Later message => newer wins.
     for (const slot of ['deadline', 'budget']) {
-      const vals = final.filter(it => it.label === 'confirmed' && it.slot === slot && (slot === 'budget' ? it.amount : it.date));
+      const vals = final.filter(it => it.label === 'confirmed' && it.slot === slot && (slot === 'budget' ? it.amount && !it.approx : it.date));
       const norm = v => v.toLowerCase().replace(/[^a-z0-9]/g, '');
       if (new Set(vals.map(v => norm(v.quote))).size < 2) continue;
       const lastMsg = Math.max(...vals.map(v => v.msg));
@@ -465,6 +485,8 @@
     }
     return finalizeMissing(r);
   }
+
+  const clientView = text => mask(text, parseThread(text));
 
   // Exposed for the demo "tamper test": feed a fabricated item through the same verifier.
   function verify(result, item) { return result.text.slice(item.start, item.end) === item.quote && mask(result.text, parseThread(result.text)).slice(item.start, item.end) === item.quote; }
@@ -612,6 +634,6 @@
     return lines.join('\n');
   }
 
-  const api = { analyze, questions, brief, completeness, verify, confidence, mergeAI, SLOTS, SLOT_NAME, labelOf, VERSION: '4.0.0' };
+  const api = { analyze, questions, brief, completeness, verify, confidence, mergeAI, clientView, SLOTS, SLOT_NAME, labelOf, VERSION: '4.1.0' };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.BriefReady = api;
 })(this);

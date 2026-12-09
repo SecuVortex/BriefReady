@@ -10,7 +10,7 @@ const crypto = require('crypto');
 
 // ---- .env loader (no dotenv dependency). Real environment variables always win. ----
 (function loadEnv(file = path.join(__dirname, '.env')) {
-  if (!fs.existsSync(file)) return;
+  if (process.env.BRIEFREADY_NO_DOTENV === '1' || !fs.existsSync(file)) return; // tests must not depend on a developer's .env
   for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
     const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
     if (!m || line.trim().startsWith('#')) continue;
@@ -21,6 +21,7 @@ const crypto = require('crypto');
 })();
 
 const { analyzeWithAI, provider } = require('./lib/ai.js');
+const orch = require('./lib/orchestrator.js');
 const VERSION = require('./package.json').version;
 const cfg = {
   port: +(process.env.PORT || 3000),
@@ -101,10 +102,11 @@ async function handle(req, res, reqId) {
   if (p === '/healthz') return send(res, 200, { status: 'ok' }); // liveness (used by Render)
   if (p === '/api/health') { // readiness + diagnostics
     const prov = provider();
-    return send(res, 200, { status: 'ok', version: VERSION, env: cfg.env, uptime_s: Math.round((Date.now() - started) / 1000), node: process.version, ai: { enabled: !!prov, provider: prov ? prov.id : null } });
+    const o = orch.info();
+    return send(res, 200, { status: 'ok', version: VERSION, env: cfg.env, uptime_s: Math.round((Date.now() - started) / 1000), node: process.version, ai: { enabled: !!prov, provider: prov ? prov.id : null }, orchestrator: { enabled: o.enabled, model: o.enabled ? o.model : null, critic: o.critic, skills: o.skills } });
   }
   if (p === '/api/analyze') {
-    if (req.method === 'GET') return send(res, 200, { enabled: !!provider() });
+    if (req.method === 'GET') return send(res, 200, { enabled: !!provider() || orch.info().enabled, orchestrate: orch.info().enabled });
     if (req.method !== 'POST') return send(res, 405, { error: 'Use GET or POST.' }, { Allow: 'GET, POST' });
     const ip = (cfg.trustProxy && (req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || 'unknown';
     if (rateLimited(ip)) { log('warn', 'rate_limited', { reqId }); return send(res, 429, { error: `Too many AI requests — limit is ${cfg.rateLimit} per minute.` }, { 'Retry-After': '60' }); }
@@ -112,6 +114,20 @@ async function handle(req, res, reqId) {
     try { body = await readJson(req); } catch (e) { return send(res, e.status || 400, { error: e.message }, e.status === 413 ? { Connection: 'close' } : {}); }
     const out = await analyzeWithAI(body, (lvl, msg, f) => log(lvl, msg, { reqId, ...f }));
     return send(res, out.status, out.body);
+  }
+  if (p === '/api/orchestrate') {
+    if (req.method === 'GET') return send(res, 200, orch.info());
+    if (req.method !== 'POST') return send(res, 405, { error: 'Use GET or POST.' }, { Allow: 'GET, POST' });
+    const ip = (cfg.trustProxy && (req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || 'unknown';
+    if (rateLimited(ip)) { log('warn', 'rate_limited', { reqId }); return send(res, 429, { error: `Too many AI requests — limit is ${cfg.rateLimit} per minute.` }, { 'Retry-After': '60' }); }
+    let body;
+    try { body = await readJson(req); } catch (e) { return send(res, e.status || 400, { error: e.message }, e.status === 413 ? { Connection: 'close' } : {}); }
+    try { return send(res, 200, await orch.orchestrate(body || {}, (lvl, msg, f) => log(lvl, msg, { reqId, ...f }))); }
+    catch (e) {
+      const status = e.status || (e.code === 'timeout' ? 504 : e.code === 'upstream' && e.status === 429 ? 429 : 502);
+      log(status >= 500 ? 'warn' : 'info', 'orch.fail', { reqId, status, code: e.code, error: String(e.message).slice(0, 200) });
+      return send(res, status, { error: status === 502 ? 'AI provider error: ' + String(e.message).slice(0, 160) : e.message });
+    }
   }
   if (p.startsWith('/api/')) return send(res, 404, { error: 'Not found.' });
 
@@ -138,7 +154,7 @@ const server = http.createServer(async (req, res) => {
   try { await handle(req, res, reqId); }
   catch (e) { log('error', 'unhandled', { reqId, error: String(e && e.stack || e).slice(0, 500) }); if (!res.headersSent) send(res, 500, { error: 'Internal error.', reqId }); else res.end(); }
 });
-server.requestTimeout = 35000;
+server.requestTimeout = 150000; // multi-stage AI review can take ~1–2 min on slow free models
 server.headersTimeout = 15000;
 server.keepAliveTimeout = 65000; // longer than typical load-balancer idle timeouts
 

@@ -10,10 +10,11 @@
     "build": "next build",
     "start": "next start",
     "legacy": "node server.js",
-    "test": "node test/run.js",
+    "test": "node test/run.js && node test/orchestrator.test.js",
     "eval": "node evalset.js",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "eval:ai": "node scripts/eval-ai.js"
   },
   "engines": {
     "node": ">=18"

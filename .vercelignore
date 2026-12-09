@@ -9,3 +9,5 @@ Procfile
 Dockerfile
 .dockerignore
 .hallmark
+scripts
+AGENTS.md

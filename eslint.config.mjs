@@ -17,6 +17,7 @@ const eslintConfig = defineConfig([
     "api/**",
     "lib/**",
     "test/**",
+    "scripts/**",
   ]),
 ]);
 

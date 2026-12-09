@@ -120,3 +120,40 @@ Configure `THESYS_API_KEY` or `OPENROUTER_API_KEY` in **Project Settings -> Envi
 docker build -t briefready .
 docker run -p 3000:3000 --env-file .env briefready
 ```
+
+## AI review: OpenRouter orchestration (legacy server, `npm run legacy`)
+
+> Runs in the zero-dependency server (`server.js` → `POST /api/orchestrate`). Not yet wired into the Next.js app; see AGENTS.md.
+
+"Deep check with AI" runs a multi-stage pipeline on the server. The model only proposes; deterministic code decides.
+
+```
+rules engine ─▶ EXTRACT ─▶ checker ─▶ REPAIR (≤2) ─▶ merge with rules (conservative label wins)
+             ─▶ CRITIC (evidence-backed patches) ─▶ checker ─▶ cross-checks (e.g. "5-page" vs 6 names)
+             ─▶ QUESTIONS ─▶ anti-slop linter ─▶ REPAIR (≤1) ─▶ template fallback
+```
+
+- **Skills (`skills/*.md`).** Versioned instructions per stage: core evidence, negation scope, dates, budget, attribution and responsibility, ambiguity, deliverables, questions, anti-slop, repair, critic. Every run records `name@version` in its audit log.
+- **Checker (`lib/validate.js`).** It verifies:
+  - every quote is verbatim and from the client's own lines (freelancer lines are rejected);
+  - labels and slots are valid;
+  - exclusions are not wider than what the client said ("no customer accounts" never removes "Admin login");
+  - weekday and date agree;
+  - no value contains numbers the client never wrote;
+  - feedback times are not deadlines;
+  - targets and caps are not merged.
+
+  Violations go back to the model as a repair prompt.
+- **Question linter.** No greeting or filler phrases, no hype words, no emoji or exclamation marks, word limits, one question mark, no invented numbers, and the client's own words quoted. Each question has WhatsApp, Email and Hinglish versions.
+- **Reliability.** Retries on 429/5xx/bad JSON, OpenRouter model fallbacks (`models`), `require_parameters` for JSON mode, per-call timeouts. If the critic fails, the run continues. If questions fail, the deterministic templates are used. An in-memory cache keyed by text, model and skill versions avoids repeat calls.
+- **Audit trail.** Shown in the app and returned by `/api/orchestrate`: stages, timings, calls, tokens, cost, skills, and every blocked item with the reason.
+
+Setup: set `OPENROUTER_API_KEY` (and optionally `OPENROUTER_MODEL`, `OPENROUTER_FALLBACK_MODELS`) on Render or Vercel. To use a free local model instead, set `ORCH_BASE_URL=http://localhost:11434/v1` and pick an Ollama model. Without either, the app runs on rules only.
+
+Measure it on the 12 weak-area prompts (rules baseline vs AI pipeline):
+```
+OPENROUTER_API_KEY=sk-or-... npm run eval:ai
+```
+Rules alone currently pass 33 of the 45 checks. The AI score depends on the model you choose; run the command and report what it prints.
+
+For AI coding agents maintaining this repo, see **AGENTS.md**.

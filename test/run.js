@@ -1,5 +1,7 @@
 // BriefReady test suite — `npm test`. Uses only Node's built-in test runner (no dependencies).
 'use strict';
+process.env.BRIEFREADY_NO_DOTENV = '1'; // isolate tests from any local .env
+for (const k of ['OPENROUTER_API_KEY', 'OPENROUTER_MODEL', 'OPENROUTER_FALLBACK_MODELS', 'ORCH_BASE_URL', 'GEMINI_API_KEY', 'GROQ_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_BASE_URL']) delete process.env[k];
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('http');
@@ -191,7 +193,7 @@ test('server: health, static, security, validation, rate limit, AI fallback', as
     for (const f of ['/engine.js', '/app.js', '/style.css', '/evalset.js']) assert.equal((await req(f)).status, 200, f);
     for (const f of ['/server.js', '/.env', '/package.json', '/lib/ai.js', '/../etc/passwd', '/%2e%2e/server.js', '/api/nope']) assert.equal((await req(f)).status, 404, f);
 
-    assert.deepEqual(await (await req('/api/analyze')).json(), { enabled: true });
+    assert.equal((await (await req('/api/analyze')).json()).enabled, true);
     assert.equal((await req('/api/analyze', { method: 'PUT' })).status, 405);
     assert.equal((await post('hello', 'text/plain')).status, 415);
     assert.equal((await post('{bad json')).status, 400);
@@ -212,16 +214,21 @@ test('server: health, static, security, validation, rate limit, AI fallback', as
 });
 
 test('vercel wrapper uses the same validation', async () => {
-  const keys = ['OPENAI_BASE_URL', 'OPENROUTER_API_KEY', 'GEMINI_API_KEY', 'GROQ_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY'];
-  const saved = Object.fromEntries(keys.map(k => [k, process.env[k]]));
-  for (const k of keys) delete process.env[k];
-  try {
-    const fn = require('../api/analyze.js');
-    const call = req => new Promise(resolve => { const res = { headers: {}, setHeader(k, v) { this.headers[k] = v; }, status(c) { this.code = c; return this; }, json(b) { resolve({ code: this.code, body: b }); } }; fn(req, res); });
-    assert.deepEqual((await call({ method: 'GET' })).body, { enabled: false });
-    assert.equal((await call({ method: 'POST', body: { text: 'x' } })).code, 503);
-    assert.equal((await call({ method: 'DELETE' })).code, 405);
-  } finally {
-    for (const k of keys) if (saved[k] !== undefined) process.env[k] = saved[k];
-  }
+  delete process.env.OPENAI_BASE_URL;
+  const fn = require('../api/analyze.js');
+  const call = req => new Promise(resolve => { const res = { headers: {}, setHeader(k, v) { this.headers[k] = v; }, status(c) { this.code = c; return this; }, json(b) { resolve({ code: this.code, body: b }); } }; fn(req, res); });
+  assert.equal((await call({ method: 'GET' })).body.enabled, false);
+  assert.equal((await call({ method: 'POST', body: { text: 'x' } })).code, 503);
+  assert.equal((await call({ method: 'DELETE' })).code, 405);
+});
+
+test('regressions from the first real OpenRouter run', () => {
+  const F = require('./fixtures/weak-areas.js');
+  const r6 = run(F.find(f => f.id === 6).text);
+  assert.ok(!r6.items.some(i => i.slot === 'deliverable' && i.quote === 'logo'), 'a logo the client sends is not the deliverable');
+  const r11 = run(F.find(f => f.id === 11).text);
+  assert.equal(labelOf(r11, 'Home, Services and Contact'), 'confirmed', 'page list answering "What pages?"');
+  const V = require('../lib/validate.js');
+  assert.equal(V.validateItems(F.find(f => f.id === 11).text, [{ slot: 'scope', label: 'confirmed', quote: 'Home, Services and Contact', value: '3 pages' }]).violations.length, 0, 'counting a listed set is allowed');
+  assert.equal(V.validateItems(F.find(f => f.id === 11).text, [{ slot: 'scope', label: 'confirmed', quote: 'Home, Services and Contact', value: '4 pages' }]).violations.length, 1, 'a wrong count is still rejected');
 });
