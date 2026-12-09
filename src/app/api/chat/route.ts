@@ -64,6 +64,7 @@ Exact component signatures:
 - ListItem(title: string, description?: string)`;
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 function extractUserText(question: { content: unknown }): string {
   if (typeof question.content === "string") return question.content;

@@ -5,8 +5,8 @@ node_modules
 .next
 .vercel
 .git
-test
-*.md
-Dockerfile
-.hallmark
-scripts
+/test
+/*.md
+/Dockerfile
+/.hallmark
+/scripts

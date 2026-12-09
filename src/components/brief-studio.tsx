@@ -449,9 +449,9 @@ export default function BriefStudio() {
       }
     } catch {}
     fetch("/api/frontend-token")
-      .then((r) => r.json())
-      .then((j: { backend?: BackendMode }) => setBackend(j.backend || "openrouter"))
-      .catch(() => setBackend("openrouter"));
+      .then((r) => (r.ok ? r.json() : { backend: "none" }))
+      .then((j: { backend?: BackendMode }) => setBackend(j.backend || "none"))
+      .catch(() => setBackend("none"));
   }, []);
 
   if (backend === "loading") {
