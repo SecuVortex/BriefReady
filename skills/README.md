@@ -3,7 +3,8 @@
 These files are the instructions the AI model receives inside BriefReady's orchestration pipeline (`lib/orchestrator.js`). They are composed into a system prompt per stage by `lib/skills.js`.
 
 - Front matter: `name`, `version` (semver; bump on every change), `stages` (which pipeline stages load it), `description`.
-- Stages: `extract`, `repair`, `critic`, `questions`, `questions_repair`.
+- Stages: `extract`, `repair`, `critic`, `missing`, `missing_repair`, `questions`, `questions_repair`.
+- `missing` (skill `16-missing-explainer`) rewrites the engine's reason for each unsettled slot so it is specific to the job. `lintMissing` in `lib/validate.js` checks it; any entry that fails keeps the engine text. Turn it off with `ORCH_EXPLAIN_MISSING=false`.
 - Every run records `name@version` of each skill in its audit log, so a behaviour change can be traced to a skill change.
 
 Rules for editing:

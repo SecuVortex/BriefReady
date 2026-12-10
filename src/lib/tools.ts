@@ -1,4 +1,4 @@
-import { analyzeRequest, formatItemDisplay, SLOT_NAMES } from "@/lib/engine-bridge";
+import { analyzeRequest, formatItemDisplay, gapsForModel, SLOT_NAMES } from "@/lib/engine-bridge";
 import { tool } from "ai";
 import { z } from "zod";
 
@@ -38,6 +38,7 @@ export const appTools = {
           };
         }),
         missingSlots: bundle.analysis.missing.map((m) => SLOT_NAMES[m.slot] || m.slot),
+        missing: gapsForModel(bundle.gaps),
         roadmap: bundle.roadmap,
         questionsEnglish: bundle.questionsEnglish,
         questionsHinglish: bundle.questionsHinglish,

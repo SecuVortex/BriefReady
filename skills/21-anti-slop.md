@@ -1,7 +1,7 @@
 ---
 name: anti-slop
-version: 1.1.0
-stages: [questions, questions_repair, critic, extract, repair]
+version: 1.2.0
+stages: [questions, questions_repair, critic, extract, repair, missing, missing_repair]
 description: Plain, specific language. Enforced again by a deterministic linter.
 ---
 # Writing style (enforced by code)

@@ -77,6 +77,62 @@ function latestTurnActivities(messages: Message[]): ToolActivity[] {
   return out;
 }
 
+const REVIEW_STAGE_LABEL: Record<string, string> = {
+  ai_first_reading: "AI first reading",
+  ai_fix_after_code_check: "AI fixes what code rejected",
+  merge_with_rule_engine: "Merge with rule engine",
+  ai_second_review: "AI second review",
+  ai_explain_gaps: "AI explains what is missing",
+  ai_write_questions: "AI writes questions",
+};
+function stageDetail(name: string, d: Record<string, unknown> | null): string | undefined {
+  if (!d) return undefined;
+  const n = (k: string) => (typeof d[k] === "number" ? (d[k] as number) : null);
+  const ms = n("ms") !== null ? ` · ${(n("ms")! / 1000).toFixed(1)} s` : "";
+  if (d.error) return `skipped (${String(d.error)})${ms}`;
+  switch (name) {
+    case "ai_first_reading": return `${n("items") ?? 0} suggestions · ${n("violations") ?? 0} failed code checks${ms}`;
+    case "ai_fix_after_code_check": return `${n("violations_left") ?? 0} problems left${ms}`;
+    case "merge_with_rule_engine": return `${n("items") ?? 0} items · ${n("from_ai") ?? 0} only from AI · ${n("agreed") ?? 0} agreed`;
+    case "ai_second_review": return `${n("applied") ?? 0} fixes kept · ${n("rejected") ?? 0} rejected${ms}`;
+    case "ai_explain_gaps": return `${n("ai") ?? 0} AI explanations kept · ${n("rules") ?? 0} from rules${ms}`;
+    case "ai_write_questions": return `${n("kept") ?? 0} questions passed checks${ms}`;
+    default: return ms ? ms.slice(3) : undefined;
+  }
+}
+
+/** Paste what the client answered; the server turns it into a new version of the brief. */
+function ClientReplyBox({ enabled }: { enabled: boolean }) {
+  const processMessage = useThread((s) => s.processMessage);
+  const isRunning = useThread((s) => s.isRunning);
+  const [text, setText] = useState("");
+  return (
+    <form
+      className="studio-reply-box"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const t = text.trim();
+        if (!t || isRunning || !enabled) return;
+        void processMessage({ role: "user", content: `Client reply:\n${t}` });
+        setText("");
+      }}
+    >
+      <label htmlFor="studio-client-reply">Paste the client&apos;s answer to your questions</label>
+      <textarea
+        id="studio-client-reply"
+        rows={3}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder={enabled ? "e.g. 6 pages, budget 25k, by 20 January…" : "Analyse a client request first"}
+        disabled={!enabled}
+      />
+      <button type="submit" disabled={!enabled || isRunning || !text.trim()}>
+        Update brief
+      </button>
+    </form>
+  );
+}
+
 const parseResult = (a?: ToolActivity): Record<string, unknown> | null => {
   if (!a || a.status !== "complete" || typeof a.result !== "string") return null;
   try {
@@ -243,8 +299,18 @@ function StudioRightWorkspace({ backend, modelName }: { backend: BackendMode; mo
 
   // Every step below is read from this turn's real tool calls and results.
   const activities = latestTurnActivities(messages);
-  const analyze = activities.find((a) => a.toolName === "analyze_client_request");
+  const analyze = activities.find((a) => a.toolName === "analyze_client_request" || a.toolName === "apply_client_reply");
   const analyzeOut = parseResult(analyze);
+  const isReplyTurn = analyze?.toolName === "apply_client_reply";
+  // a client reply is merged by the rule engine only; review stages belong to the first analysis
+  const reviewActs = isReplyTurn ? [] : activities.filter((a) => REVIEW_STAGE_LABEL[a.toolName]);
+  const review = (analyzeOut?.aiReview as {
+    status: string; why?: string; model?: string; suggested: number;
+    accepted: unknown[]; blocked: Array<{ stage: string; quote: string | null; reason: string }>;
+  } | undefined) ?? null;
+  const versions = (analyzeOut?.versions as Array<{ version: number; completeness: number }> | undefined) ?? null;
+  // a reply needs an earlier analysis in this thread
+  const hasAnalysis = messages.some((m) => m.role === "assistant") && messages.some((m) => m.role === "user");
   const fileCalls = activities.filter((a) => a.toolName === "create_project_artifact");
   const filesDone = fileCalls.filter((a) => a.status === "complete").length;
   const fileErr = fileCalls.find((a) => a.status === "error");
@@ -254,9 +320,14 @@ function StudioRightWorkspace({ backend, modelName }: { backend: BackendMode; mo
   const steps: Step[] = !asked
     ? [{ label: "Waiting for a client request", state: "idle" }]
     : [
-        { label: `Sent to ${modelName || "the rule engine"}`, state: "done" },
+        { label: isReplyTurn ? "Client reply sent to the rule engine" : `Sent to ${modelName || "the rule engine"}`, state: "done" },
+        ...reviewActs.map((a): Step => ({
+          label: REVIEW_STAGE_LABEL[a.toolName],
+          state: a.status === "complete" ? "done" : a.status === "error" ? "error" : "active",
+          detail: stageDetail(a.toolName, parseResult(a)),
+        })),
         {
-          label: "Rule engine: analyze_client_request",
+          label: isReplyTurn ? "Rule engine: apply_client_reply" : reviewActs.length ? "Code checks + final brief" : "Rule engine: analyze_client_request",
           state: !analyze ? (isRunning ? "active" : "idle") : analyze.status === "complete" ? "done" : analyze.status === "error" ? "error" : "active",
           detail:
             analyze?.status === "error"
@@ -313,6 +384,38 @@ function StudioRightWorkspace({ backend, modelName }: { backend: BackendMode; mo
             </li>
           ))}
         </ul>
+      </section>
+
+      {review && (
+        <section className="studio-right-section">
+          <h4>AI review</h4>
+          {review.status === "done" ? (
+            <>
+              <p className="studio-review-line">
+                {review.model}: {review.suggested} suggested · {review.accepted.length} kept · {review.blocked.length} blocked
+              </p>
+              {review.blocked.length > 0 && (
+                <ul className="studio-blocked-list">
+                  {review.blocked.slice(0, 4).map((b, i) => (
+                    <li key={i}>
+                      <strong>{b.quote ? `“${b.quote}”` : b.stage}</strong> {b.reason}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          ) : (
+            <p className="studio-review-line">{review.why}</p>
+          )}
+        </section>
+      )}
+
+      <section className="studio-right-section">
+        <h4>Client reply</h4>
+        {versions && versions.length > 1 && (
+          <p className="studio-review-line">{versions.map((v) => `v${v.version} ${v.completeness}%`).join(" → ")}</p>
+        )}
+        <ClientReplyBox enabled={hasAnalysis} />
       </section>
 
       <section className="studio-right-section">

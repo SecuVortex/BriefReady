@@ -30,6 +30,7 @@ declare module "../../engine.js" {
   }
 
   const BriefReady: {
+    explainMissing(res: EngineAnalysisResult, state?: Record<string, string>): unknown[];
     SLOT_NAME: Record<string, string>;
     analyze(text: string, opts?: { messageDate?: string; extraVague?: unknown[] }): EngineAnalysisResult;
     completeness(res: EngineAnalysisResult, state?: Record<string, string>): number;
