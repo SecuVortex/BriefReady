@@ -9,10 +9,14 @@ import {
 import { usePersistedModel } from "@/hooks/use-persisted-model";
 import { library } from "@/lib/library";
 import { createLocalChatStorage, persistLocalThreadMessages } from "@/lib/local-storage";
-import { DEFAULT_GATEWAY_MODEL, DEFAULT_OPENROUTER_MODEL, MODEL_OPTIONS } from "@/lib/models";
+import { formatContext, formatPrice, providerLabel, toModelOptions, type ModelInfo } from "@/lib/models";
 import { STARTERS } from "@/lib/starters";
 import {
   artifactViewId,
+  pairToolActivity,
+  type AssistantMessage,
+  type Message,
+  type ToolActivity,
   useActiveDetailedView,
   useArtifactList,
   useDetailedView,
@@ -42,12 +46,79 @@ import {
   Sparkles,
   Upload,
   X,
+  XCircle,
+  Circle,
 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 type BackendMode = "loading" | "openui-gateway" | "openrouter" | "none";
+
+interface ModelCatalog {
+  backend: Exclude<BackendMode, "loading">;
+  defaultModel: string | null;
+  source: "openrouter-live" | "unavailable" | "not-applicable";
+  fetchedAt: string | null;
+  error?: string;
+  models: ModelInfo[];
+}
+
+/** Tool activity of the latest turn (every assistant message after the last user message). */
+function latestTurnActivities(messages: Message[]): ToolActivity[] {
+  let lastUser = -1;
+  messages.forEach((m, i) => {
+    if (m.role === "user") lastUser = i;
+  });
+  const out: ToolActivity[] = [];
+  messages.slice(lastUser + 1).forEach((m) => {
+    if (m.role === "assistant") out.push(...pairToolActivity(m as AssistantMessage, messages));
+  });
+  return out;
+}
+
+const parseResult = (a?: ToolActivity): Record<string, unknown> | null => {
+  if (!a || a.status !== "complete" || typeof a.result !== "string") return null;
+  try {
+    return JSON.parse(a.result) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+};
+
+/** What the user is actually talking to: model, context window and price, with the source of those facts. */
+function ModelInfoChip({ catalog, model }: { catalog: ModelCatalog; model: ModelInfo | null }) {
+  if (catalog.backend === "none" || !model) {
+    return (
+      <div className="studio-model-chip" title="No AI key is configured on this server">
+        <Cpu size={13} />
+        <span><strong>Rule engine only</strong> · no AI model configured</span>
+      </div>
+    );
+  }
+  const ctx = formatContext(model.contextLength);
+  const pin = formatPrice(model.priceIn);
+  const pout = formatPrice(model.priceOut);
+  const facts = [
+    providerLabel(model.provider),
+    ctx ? `${ctx} context` : null,
+    model.free ? "free" : pin && pout ? `${pin} in / ${pout} out per 1M tokens` : null,
+  ].filter(Boolean);
+  const source =
+    catalog.source === "openrouter-live"
+      ? "Context and price: OpenRouter live catalog"
+      : catalog.source === "unavailable"
+        ? `OpenRouter catalog unreachable (${catalog.error || "error"}); price and context unknown`
+        : "Gateway model: context and price not published";
+  return (
+    <div className="studio-model-chip" title={`${model.id}\n${source}${model.tested ? `\nTested: ${model.tested}` : ""}`}>
+      <span className="studio-model-chip__name">{model.name}</span>
+      <span className="studio-model-chip__facts">{facts.join(" · ")}</span>
+      {model.tested && <span className="studio-model-chip__badge">Tested</span>}
+      {catalog.backend === "openui-gateway" && <span className="studio-model-chip__badge is-muted">Not verified</span>}
+    </div>
+  );
+}
 
 function LocalThreadSync({ enabled }: { enabled: boolean }) {
   const activeThreadId = useThreadList((s) => s.selectedThreadId);
@@ -125,7 +196,7 @@ function FileUploadAction() {
   );
 }
 
-function StudioRightWorkspace({ backend }: { backend: BackendMode }) {
+function StudioRightWorkspace({ backend, modelName }: { backend: BackendMode; modelName: string | null }) {
   const entries = useArtifactList();
   const isRunning = useThread((s) => s.isRunning);
   const messages = useThread((s) => s.messages);
@@ -170,13 +241,42 @@ function StudioRightWorkspace({ backend }: { backend: BackendMode }) {
     );
   }
 
-  const hasResult = latestEntries.length > 0 || analysisPayload !== null || messages.length > 0;
-  const steps = [
-    { label: "Parsing client lines & speakers", done: hasResult && !isRunning, active: isRunning },
-    { label: "Verifying verbatim quotes & offsets", done: latestEntries.length > 0 || analysisPayload !== null, active: isRunning },
-    { label: "Checking 12 scope decision slots", done: latestEntries.length > 0 || analysisPayload !== null, active: false },
-    { label: "Generating brief, roadmap & exports", done: latestEntries.length > 0 || analysisPayload !== null, active: false },
-  ];
+  // Every step below is read from this turn's real tool calls and results.
+  const activities = latestTurnActivities(messages);
+  const analyze = activities.find((a) => a.toolName === "analyze_client_request");
+  const analyzeOut = parseResult(analyze);
+  const fileCalls = activities.filter((a) => a.toolName === "create_project_artifact");
+  const filesDone = fileCalls.filter((a) => a.status === "complete").length;
+  const fileErr = fileCalls.find((a) => a.status === "error");
+  const asked = messages.some((m) => m.role === "user");
+  const answeredBy = analyzeOut?.answeredBy === "rule-engine" ? "BriefReady rule engine (no AI model)" : modelName || "rule engine";
+  type Step = { label: string; detail?: string; state: "idle" | "active" | "done" | "error" };
+  const steps: Step[] = !asked
+    ? [{ label: "Waiting for a client request", state: "idle" }]
+    : [
+        { label: `Sent to ${modelName || "the rule engine"}`, state: "done" },
+        {
+          label: "Rule engine: analyze_client_request",
+          state: !analyze ? (isRunning ? "active" : "idle") : analyze.status === "complete" ? "done" : analyze.status === "error" ? "error" : "active",
+          detail:
+            analyze?.status === "error"
+              ? analyze.errorText
+              : analyzeOut
+                ? `${analyzeOut.totalItems} items · ${analyzeOut.verifiedCount} quotes verified · ${analyzeOut.completeness}% complete${typeof analyzeOut.engineMs === "number" ? ` · ${analyzeOut.engineMs} ms` : ""}`
+                : undefined,
+        },
+        {
+          label: "Files created",
+          state: fileErr ? "error" : filesDone >= 3 ? "done" : fileCalls.length > 0 || (analyzeOut && isRunning) ? "active" : "idle",
+          detail: fileErr ? fileErr.errorText : `${filesDone} of 3`,
+        },
+        {
+          label: "Answer",
+          state: isRunning ? (analyzeOut ? "active" : "idle") : analyzeOut || filesDone ? "done" : "idle",
+          detail: !isRunning && (analyzeOut || filesDone) ? `by ${answeredBy}` : undefined,
+        },
+      ];
+  const lastEngineMs = typeof analyzeOut?.engineMs === "number" ? (analyzeOut.engineMs as number) : null;
 
   return (
     <aside className="studio-right-rail" aria-label="Progress, files, and studio tools">
@@ -196,13 +296,20 @@ function StudioRightWorkspace({ backend }: { backend: BackendMode }) {
         <h4>Progress</h4>
         <ul className="studio-progress-list">
           {steps.map((st) => (
-            <li key={st.label} className={st.done ? "is-done" : st.active ? "is-active" : undefined}>
-              {st.active ? (
+            <li key={st.label} className={`is-${st.state}`}>
+              {st.state === "active" ? (
                 <Loader2 size={15} className="spin" />
-              ) : (
+              ) : st.state === "error" ? (
+                <XCircle size={15} />
+              ) : st.state === "done" ? (
                 <CheckCircle2 size={15} />
+              ) : (
+                <Circle size={15} />
               )}
-              <span>{st.label}</span>
+              <span>
+                {st.label}
+                {st.detail && <small className="studio-step-detail">{st.detail}</small>}
+              </span>
             </li>
           ))}
         </ul>
@@ -273,7 +380,7 @@ function StudioRightWorkspace({ backend }: { backend: BackendMode }) {
         <ul className="studio-skills-list">
           <li>
             <Cpu size={15} />
-            <span>BriefReady Rule Engine (17 ms)</span>
+            <span>BriefReady rule engine{lastEngineMs !== null ? ` · last run ${lastEngineMs} ms` : ""}</span>
           </li>
           <li>
             <ShieldCheck size={15} />
@@ -285,8 +392,8 @@ function StudioRightWorkspace({ backend }: { backend: BackendMode }) {
               {backend === "openui-gateway"
                 ? "OpenUI Gateway"
                 : backend === "openrouter"
-                  ? "OpenUI + OpenRouter"
-                  : "Offline Rule Mode"}
+                  ? "OpenRouter"
+                  : "No AI model (rule engine only)"}
             </span>
           </li>
         </ul>
@@ -318,16 +425,24 @@ function FileItemButton({
 }
 
 function StudioInner({
-  backend,
+  catalog,
   starterIdx,
 }: {
-  backend: BackendMode;
+  catalog: ModelCatalog;
   starterIdx: number | null;
 }) {
+  const backend = catalog.backend;
   const { setPreference, mode } = useThemeModePreference();
-  const [selectedModel, setSelectedModel] = usePersistedModel(
-    backend === "openui-gateway" ? DEFAULT_GATEWAY_MODEL : DEFAULT_OPENROUTER_MODEL,
-  );
+  const [storedModel, setSelectedModel] = usePersistedModel(catalog.defaultModel || "");
+  // A model saved earlier that this server no longer offers falls back to the server default.
+  const selectedInfo =
+    catalog.models.find((m) => m.id === storedModel) || catalog.models.find((m) => m.id === catalog.defaultModel) || null;
+  const selectedModel = selectedInfo?.id ?? "";
+  const modelOptions = useMemo(() => toModelOptions(catalog.models), [catalog.models]);
+  const switcher =
+    modelOptions.length > 0 ? (
+      <ModelSwitcher models={modelOptions} value={selectedModel} onValueChange={setSelectedModel} />
+    ) : null;
 
   const effectiveMode = mode || "dark";
 
@@ -337,7 +452,7 @@ function StudioInner({
         url: "/api/chat",
         streamAdapter: vercelAIAdapter(),
         messageFormat: vercelAIMessageFormat,
-        body: { model: selectedModel },
+        body: selectedModel ? { model: selectedModel } : {},
       }),
     [selectedModel],
   );
@@ -385,10 +500,10 @@ function StudioInner({
                 <span>Product showcase</span>
               </Link>
               <div className="studio-account-pill">
-                <span className="studio-account-avatar">L</span>
+                <span className="studio-account-avatar">{backend === "openui-gateway" ? "C" : "B"}</span>
                 <div>
-                  <strong>Local workspace</strong>
-                  <span>Login coming soon</span>
+                  <strong>{backend === "openui-gateway" ? "Chats synced to OpenUI Cloud" : "Chats saved in this browser"}</strong>
+                  <span>{backend === "openui-gateway" ? "Shared demo workspace" : "No account needed"}</span>
                 </div>
               </div>
               <AgentInterface.ThemeModeToggle mode={effectiveMode} onModeChange={setPreference} />
@@ -397,27 +512,18 @@ function StudioInner({
 
           <AgentInterface.MobileHeader
             agentName="BriefReady"
-            logo={
-              <ModelSwitcher
-                models={MODEL_OPTIONS}
-                value={selectedModel}
-                onValueChange={setSelectedModel}
-              />
-            }
+            logo={switcher ?? undefined}
           />
 
           <AgentInterface.ThreadHeader
             showChatTitle={false}
             start={
               <div className="studio-header-left">
-                <ModelSwitcher
-                  models={MODEL_OPTIONS}
-                  value={selectedModel}
-                  onValueChange={setSelectedModel}
-                />
+                {switcher}
                 <FileUploadAction />
               </div>
             }
+            end={<ModelInfoChip catalog={catalog} model={selectedInfo} />}
           />
 
           <AgentInterface.Welcome
@@ -428,7 +534,7 @@ function StudioInner({
           />
 
           <AgentInterface.Workspace>
-            <StudioRightWorkspace backend={backend} />
+            <StudioRightWorkspace backend={backend} modelName={selectedInfo?.name ?? null} />
           </AgentInterface.Workspace>
         </AgentInterface>
       </div>
@@ -437,7 +543,7 @@ function StudioInner({
 }
 
 export default function BriefStudio() {
-  const [backend, setBackend] = useState<BackendMode>("loading");
+  const [catalog, setCatalog] = useState<ModelCatalog | null>(null);
   const searchParams = useSearchParams();
   const starterParam = searchParams.get("starter");
   const starterIdx = starterParam !== null && !Number.isNaN(Number(starterParam)) ? Number(starterParam) : null;
@@ -448,13 +554,19 @@ export default function BriefStudio() {
         window.localStorage.setItem("openui-agent-sidebar-open", "true");
       }
     } catch {}
-    fetch("/api/frontend-token")
-      .then((r) => (r.ok ? r.json() : { backend: "none" }))
-      .then((j: { backend?: BackendMode }) => setBackend(j.backend || "none"))
-      .catch(() => setBackend("none"));
+    const noModels = (backend: ModelCatalog["backend"]): ModelCatalog => ({ backend, defaultModel: null, source: "not-applicable", fetchedAt: null, models: [] });
+    fetch("/api/models")
+      .then((r) => (r.ok ? (r.json() as Promise<ModelCatalog>) : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then(setCatalog)
+      .catch(() =>
+        fetch("/api/frontend-token")
+          .then((r) => (r.ok ? r.json() : { backend: "none" }))
+          .then((j: { backend?: ModelCatalog["backend"] }) => setCatalog(noModels(j.backend || "none")))
+          .catch(() => setCatalog(noModels("none"))),
+      );
   }, []);
 
-  if (backend === "loading") {
+  if (!catalog) {
     return (
       <div className="studio-loading-screen">
         <span>Loading BriefReady Studio…</span>
@@ -462,5 +574,5 @@ export default function BriefStudio() {
     );
   }
 
-  return <StudioInner backend={backend} starterIdx={starterIdx} />;
+  return <StudioInner catalog={catalog} starterIdx={starterIdx} />;
 }

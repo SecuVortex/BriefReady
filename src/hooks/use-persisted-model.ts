@@ -1,6 +1,5 @@
 "use client";
 
-import { DEFAULT_GATEWAY_MODEL } from "@/lib/models";
 import { useCallback, useSyncExternalStore } from "react";
 
 const STORAGE_KEY = "briefready-selected-model";
@@ -15,7 +14,7 @@ function subscribe(onStoreChange: () => void) {
   };
 }
 
-export function usePersistedModel(initial = DEFAULT_GATEWAY_MODEL) {
+export function usePersistedModel(initial: string) {
   const model = useSyncExternalStore(
     subscribe,
     () => {

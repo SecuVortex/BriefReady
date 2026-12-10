@@ -1,23 +1,201 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import BriefReady from "../../engine.js";
 import BriefEval from "../../evalset.js";
 
 const VIEWS = [
+  { id: "live", label: "Live run", src: "", alt: "" },
   {
     id: "overview",
-    label: "3-Pane OpenUI Studio",
+    label: "Studio",
     src: "/screens/studio-overview.png",
     alt: "BriefReady three-pane OpenUI studio showing thread history, live verified evidence table, and right-hand progress and files panel",
   },
   {
     id: "preview",
-    label: "Verified Brief Artifact",
+    label: "Brief",
     src: "/screens/studio-preview.png",
     alt: "BriefReady studio split view displaying the generated verified project brief document with copy and download actions",
   },
 ];
+
+/* ---------- Live run: the real rule engine, running in the visitor's browser ---------- */
+const SAMPLES = [
+  {
+    label: "WhatsApp chat",
+    date: "2026-12-08",
+    text: "08/12/2026, 10:15 pm - Rohit: Need a website for my cafe, something modern\n08/12/2026, 10:16 pm - Aman: Sure! Budget?\n08/12/2026, 10:20 pm - Rohit: 4 pages - home, menu, gallery, contact. Budget 20k. Actually 25k max. kal tak ho jayega?",
+  },
+  {
+    label: "Scope exclusions",
+    date: "2026-12-08",
+    text: "We do not need customer accounts. Admin login is required for our staff. No online payment, but a WhatsApp enquiry button is essential. Payment gateway maybe in phase 2.",
+  },
+  {
+    label: "Hindi",
+    date: "2026-12-08",
+    text: "नमस्ते, मुझे अपनी दुकान के लिए 5 पेज की वेबसाइट चाहिए। डिज़ाइन अच्छा और आधुनिक होना चाहिए। लॉगिन नहीं चाहिए। फोटो मैं भेज दूंगा। बजट 20 हज़ार है।",
+  },
+];
+
+const LABEL_TEXT: Record<string, string> = {
+  confirmed: "Confirmed",
+  unclear: "Unclear",
+  excluded: "Not needed",
+  superseded: "Replaced",
+  resolved: "Answered",
+};
+
+const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
+const subscribeReducedMotion = (cb: () => void) => {
+  const mq = window.matchMedia(reducedMotionQuery);
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+};
+
+/** Runs the real engine and times it. Called from event handlers and the initial state only. */
+function timedAnalyze(text: string, messageDate?: string) {
+  const t0 = performance.now();
+  const r = BriefReady.analyze(text, { messageDate });
+  const ms = Math.round((performance.now() - t0) * 10) / 10;
+  const items = r.items
+    .filter((i) => i.label !== "resolved")
+    .map((i) => ({ ...i, ok: text.slice(i.start, i.end) === i.quote }));
+  return { text, r, ms, items, completeness: BriefReady.completeness(r), missing: r.missing.map((m) => BriefReady.SLOT_NAME[m.slot] || m.slot) };
+}
+
+export function HeroLiveRun() {
+  const reduce = useSyncExternalStore(
+    subscribeReducedMotion,
+    () => window.matchMedia(reducedMotionQuery).matches,
+    () => false,
+  );
+  const [sample, setSample] = useState(0);
+  const [isCustom, setIsCustom] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [run, setRun] = useState(() => timedAnalyze(SAMPLES[0].text, SAMPLES[0].date));
+  const [shown, setShown] = useState(0);
+  const listRef = useRef<HTMLOListElement | null>(null);
+  const text = run.text;
+
+  const start = (t: string, date?: string) => {
+    const next = timedAnalyze(t, date);
+    setRun(next);
+    setShown(reduce ? next.items.length : 0);
+  };
+
+  // Reveal the real rows one by one, like a streamed answer. Reduced motion: all at once.
+  useEffect(() => {
+    if (shown >= run.items.length) return;
+    const id = window.setTimeout(() => setShown(reduce ? run.items.length : shown + 1), reduce ? 0 : 90);
+    return () => window.clearTimeout(id);
+  }, [shown, run, reduce]);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (el && !reduce) el.scrollTop = el.scrollHeight;
+  }, [shown, reduce]);
+
+  const done = shown >= run.items.length;
+  const counts = run.items.reduce<Record<string, number>>((acc, i) => ((acc[i.label] = (acc[i.label] || 0) + 1), acc), {});
+  const clientLines = run.r.thread.isThread
+    ? text.split("\n").filter((l) => !/ - (Aman|Me):/i.test(l)).map((l) => l.replace(/^\d{2}\/\d{2}\/\d{4}, [^-]+- /, ""))
+    : [text];
+
+  return (
+    <div className="live-run" aria-label="Live run of the BriefReady rule engine">
+      <div className="live-run__bar">
+        <span className="live-run__dots" aria-hidden="true"><i /><i /><i /></span>
+        <span className="live-run__title">BriefReady</span>
+        <span className="live-run__model" title="This demo runs engine.js in your browser. No AI model and no server are involved.">
+          Rule engine · runs in your browser
+        </span>
+      </div>
+
+      <div className="live-run__body">
+        <div className="live-run__client">
+          <div className="live-run__who">{run.r.thread.isThread ? `Client chat · ${run.r.thread.client || "client"}` : "Client message"}</div>
+          <div className="live-run__bubble">
+            {clientLines.map((l, i) => (
+              <p key={i}>{l}</p>
+            ))}
+          </div>
+          <div className="live-run__samples" role="group" aria-label="Sample requests">
+            {SAMPLES.map((s, i) => (
+              <button
+                key={s.label}
+                type="button"
+                className={!isCustom && i === sample ? "is-active" : undefined}
+                aria-pressed={!isCustom && i === sample}
+                onClick={() => {
+                  setIsCustom(false);
+                  setSample(i);
+                  start(s.text, s.date);
+                }}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+          <form
+            className="live-run__try"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!draft.trim()) return;
+              setIsCustom(true);
+              start(draft.trim().slice(0, 4000));
+            }}
+          >
+            <label htmlFor="live-run-input" className="visually-hidden">Paste a client message</label>
+            <input
+              id="live-run-input"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="Paste your own client message…"
+              autoComplete="off"
+            />
+            <button type="submit" disabled={!draft.trim()}>Run</button>
+          </form>
+        </div>
+
+        <div className="live-run__answer">
+          <div className={`live-run__tool${done ? " is-done" : ""}`}>
+            <span className="live-run__tool-dot" aria-hidden="true" />
+            <code>analyze_client_request</code>
+            <span>
+              {done
+                ? `${run.ms} ms · ${run.items.length} items · ${run.items.filter((i) => i.ok).length}/${run.items.length} quotes verified`
+                : "running…"}
+            </span>
+          </div>
+          <ol className="live-run__rows" ref={listRef} aria-live="polite">
+            {run.items.slice(0, shown).map((i) => (
+              <li key={i.id} className={`is-${i.label}`}>
+                <span className="live-run__label">{LABEL_TEXT[i.label] || i.label}</span>
+                <span className="live-run__slot">{BriefReady.SLOT_NAME[i.slot] || i.slot}</span>
+                <q>{i.quote}</q>
+                <span className="live-run__at" title="Character position in the client's text">@{i.start}</span>
+                <span className={i.ok ? "live-run__ok" : "live-run__bad"} aria-label={i.ok ? "quote verified" : "quote not found"}>
+                  {i.ok ? "✓" : "✗"}
+                </span>
+              </li>
+            ))}
+            {run.items.length === 0 && <li className="is-empty">No requirements found in this text.</li>}
+          </ol>
+          {done && (
+            <div className="live-run__summary">
+              <strong>{run.completeness}% complete</strong>
+              <span>
+                {counts.confirmed || 0} confirmed · {counts.unclear || 0} unclear · {counts.excluded || 0} not needed · {run.missing.length} missing
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function HeroProductStage() {
   const [view, setView] = useState(0);
@@ -40,8 +218,12 @@ export function HeroProductStage() {
         ))}
       </div>
 
-      <figure className="stage-frame" data-slot="hero" data-kind="product">
-        <img src={current.src} alt={current.alt} width={2880} height={1800} fetchPriority="high" />
+      <figure className={`stage-frame${current.id === "live" ? " stage-frame--live" : ""}`} data-slot="hero" data-kind="product">
+        {current.id === "live" ? (
+          <HeroLiveRun />
+        ) : (
+          <img src={current.src} alt={current.alt} width={2880} height={1800} />
+        )}
       </figure>
     </div>
   );

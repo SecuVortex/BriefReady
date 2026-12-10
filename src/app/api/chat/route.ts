@@ -80,8 +80,11 @@ function writeDeterministicChunks(
   writer: { write: (chunk: UIMessageChunk) => void },
   rawText: string,
   includeStart = true,
+  notice?: string,
 ) {
+  const t0 = performance.now();
   const bundle = analyzeRequest(rawText);
+  const engineMs = Math.round((performance.now() - t0) * 10) / 10;
   const confirmed = bundle.analysis.items.filter((i) => i.label === "confirmed");
   const unclear = bundle.analysis.items.filter((i) => i.label === "unclear");
   const verifiedCount = bundle.analysis.items.filter((i) => i.verified).length;
@@ -92,6 +95,8 @@ function writeDeterministicChunks(
   const questionsCallId = `call-${crypto.randomUUID()}`;
 
   const analyzeOutput = {
+    engineMs,
+    answeredBy: "rule-engine",
     sourceText: bundle.analysis.text,
     messageDate: null,
     jobType: bundle.analysis.kind,
@@ -186,7 +191,8 @@ function writeDeterministicChunks(
   if (qLines.length === 0) qLines.push(escStr(bundle.questionsEnglish.trim()));
 
   const openuiProgram = [
-    `root = Col([summaryCard${rowRefs.length ? ", evidenceTable" : ""}, roadmapCard, questionsCard])`,
+    `root = Col([${notice ? "noticeCard, " : ""}summaryCard${rowRefs.length ? ", evidenceTable" : ""}, roadmapCard, questionsCard])`,
+    ...(notice ? [`noticeCard = Card([Title("No AI model answered this", "sm"), Text(${escStr(notice)})], "outline")`] : []),
     `summaryCard = Card([Title(${escStr(`BriefReady Analysis — ${bundle.completeness}% Complete`)}, "lg"), Text(${escStr(
       `Job type: ${bundle.analysis.kind} | ${confirmed.length} confirmed, ${unclear.length} unclear, ${bundle.analysis.missing.length} missing | ${verifiedCount}/${bundle.analysis.items.length} quotes verified | 3 Markdown deliverables ready in Files`,
     )})], "soft")`,
@@ -234,10 +240,10 @@ function writeDeterministicChunks(
   writer.write({ type: "finish", finishReason: "stop" });
 }
 
-function deterministicFallbackResponse(rawText: string) {
+function deterministicFallbackResponse(rawText: string, notice?: string) {
   const stream = createUIMessageStream({
     execute: ({ writer }) => {
-      writeDeterministicChunks(writer, rawText, true);
+      writeDeterministicChunks(writer, rawText, true, notice);
     },
   });
   return createUIMessageStreamResponse({ stream });
@@ -276,12 +282,17 @@ export async function POST(req: Request) {
   const userText = extractUserText(question);
 
   if (backend === "none") {
-    return deterministicFallbackResponse(userText);
+    return deterministicFallbackResponse(
+      userText,
+      "This server has no AI key configured, so the result below comes only from the BriefReady rule engine.",
+    );
   }
 
   const model = resolveRequestedModel(requestedModel, backend);
   if (!model) {
-    return badRequest("model is not available in this agent");
+    return badRequest(
+      `Model "${String(requestedModel)}" cannot be used with this server's AI backend (${backend}). Pick a model from the list.`,
+    );
   }
 
   const providerClient =
@@ -313,8 +324,10 @@ export async function POST(req: Request) {
     },
   });
 
-  // Wrap the UI stream so if an upstream provider fails (e.g. OpenRouter 402 credits),
-  // we transparently fall back to the 17ms deterministic engine + OpenUI Lang output.
+  // If the provider fails before producing anything (e.g. OpenRouter 402 credits, unknown model),
+  // fall back to the rule engine, and say so in the answer: the user must know no model answered.
+  const failNotice = (why: string) =>
+    `${model} did not respond (${why.slice(0, 160)}). The result below comes only from the BriefReady rule engine; no AI model was used.`;
   const wrappedStream = createUIMessageStream({
     execute: async ({ writer }) => {
       let wroteStart = false;
@@ -327,7 +340,7 @@ export async function POST(req: Request) {
           if (done) break;
           if (value.type === "error") {
             if (!sawToolOrText) {
-              writeDeterministicChunks(writer, userText, !wroteStart);
+              writeDeterministicChunks(writer, userText, !wroteStart, failNotice(String((value as { errorText?: string }).errorText || "provider error")));
               return;
             }
             writer.write(value);
@@ -337,9 +350,9 @@ export async function POST(req: Request) {
           if (value.type === "tool-output-available" || value.type === "text-delta") sawToolOrText = true;
           writer.write(value);
         }
-      } catch {
+      } catch (e) {
         if (!sawToolOrText) {
-          writeDeterministicChunks(writer, userText, !wroteStart);
+          writeDeterministicChunks(writer, userText, !wroteStart, failNotice(e instanceof Error ? e.message : "request failed"));
         }
       }
     },

@@ -5,14 +5,18 @@ import { z } from "zod";
 export const appTools = {
   analyze_client_request: tool({
     description:
-      "Analyze a client email, message, or WhatsApp chat export with BriefReady's 17ms deterministic rule engine and verbatim quote verifier. Returns verified evidence rows plus complete pre-built Markdown documents (`briefMarkdown`, `roadmapMarkdown`, `questionsMarkdown`).",
+      "Analyze a client email, message, or WhatsApp chat export with BriefReady's deterministic rule engine and verbatim quote verifier. Returns verified evidence rows plus complete pre-built Markdown documents (`briefMarkdown`, `roadmapMarkdown`, `questionsMarkdown`).",
     inputSchema: z.object({
       text: z.string().min(1).max(20000).describe("The client request, email, or WhatsApp chat export."),
       messageDate: z.string().optional().describe("Optional ISO date (YYYY-MM-DD) for resolving relative dates."),
     }),
     execute: async ({ text, messageDate }) => {
+      const t0 = performance.now();
       const bundle = analyzeRequest(text, { messageDate });
+      const engineMs = Math.round((performance.now() - t0) * 10) / 10;
       return {
+        engineMs,
+        answeredBy: "model+rule-engine",
         sourceText: bundle.analysis.text,
         messageDate: messageDate || null,
         jobType: bundle.analysis.kind,

@@ -102,8 +102,8 @@ export default function HomePage() {
                 <dd>0</dd>
               </div>
               <div>
-                <dt>offline rule engine runtime</dt>
-                <dd>17 ms</dd>
+                <dt>rule engine per request (42 test cases, max)</dt>
+                <dd>&lt;25 ms</dd>
               </div>
             </dl>
           </div>
@@ -142,7 +142,7 @@ export default function HomePage() {
               </div>
               <div className="honesty-row">
                 <h3>OpenUI and deterministic tools</h3>
-                <p>Generative UI streams live components backed by our offline 17 ms rule engine.</p>
+                <p>Generative UI streams live components backed by our offline rule engine, which answers in milliseconds.</p>
               </div>
               <div className="honesty-row">
                 <h3>Cloud and login ready</h3>

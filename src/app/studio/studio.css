@@ -594,3 +594,62 @@
   justify-content: space-between;
   font-size: 0.8125rem;
 }
+
+/* ---------- Real model facts (from /api/models) ---------- */
+.studio-model-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  max-width: min(560px, 52vw);
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.brief-studio-shell[data-studio-theme="light"] .studio-model-chip { border-color: rgba(0, 0, 0, 0.14); }
+.studio-model-chip__name { font-weight: 600; }
+.studio-model-chip__facts { opacity: 0.72; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.studio-model-chip__badge {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  background: rgba(74, 222, 128, 0.14);
+  color: #4ade80;
+}
+.studio-model-chip__badge.is-muted { background: rgba(148, 163, 184, 0.16); color: #94a3b8; }
+.brief-studio-shell[data-studio-theme="light"] .studio-model-chip__badge { color: #15803d; background: rgba(21, 128, 61, 0.1); }
+.brief-studio-shell[data-studio-theme="light"] .studio-model-chip__badge.is-muted { color: #475569; }
+.model-letter-logo {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(148, 163, 184, 0.25);
+}
+@media (max-width: 900px) {
+  .studio-model-chip__facts { display: none; }
+}
+
+/* ---------- Progress steps driven by real tool activity ---------- */
+.studio-progress-list li.is-idle { opacity: 0.55; }
+.studio-progress-list li.is-idle svg,
+.studio-progress-list li.is-active svg { flex-shrink: 0; margin-top: 2px; }
+.studio-progress-list li.is-error svg { color: #f87171; flex-shrink: 0; margin-top: 2px; }
+.studio-step-detail {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.72rem;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.studio-progress-list li.is-error .studio-step-detail { color: #f87171; opacity: 1; }
