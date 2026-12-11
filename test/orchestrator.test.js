@@ -69,6 +69,7 @@ test('negation scope: too-broad exclusion and invented budget are repaired; ques
     ] },
     questions_repair: goodQuestions,
   };
+  script.missing = { missing: [] }; // engine explanations stay
   const r = await orch.orchestrate({ text: T12, messageDate: '2026-12-08' });
   const lab = q => (r.items.find(i => i.quote === q) || {}).label;
   assert.equal(lab('customer accounts'), 'excluded');
@@ -78,12 +79,12 @@ test('negation scope: too-broad exclusion and invented budget are repaired; ques
   assert.ok(!r.items.some(i => i.quote === 'login' && i.label === 'excluded'), 'no global "login" exclusion');
   assert.ok(!r.items.some(i => /10,000/.test(i.quote)), 'invented amount never reaches the result');
   for (const i of r.items) assert.equal(T12.slice(i.start, i.end), i.quote, 'every quote verbatim at its offsets');
-  assert.deepEqual(seen.map(s => s.stage), ['extract', 'repair', 'critic', 'questions', 'questions_repair']);
+  assert.deepEqual(seen.map(s => s.stage), ['extract', 'repair', 'critic', 'missing', 'questions', 'questions_repair']);
   assert.equal(r.audit.stages.find(s => s.name === 'critic').rejected, 2);
   assert.equal(r.questions.length, 1);
   assert.ok(!/hope|!/i.test(r.questions[0].whatsapp), 'slop removed');
   assert.ok(r.audit.skills.includes('negation-scope@1.1.0'));
-  assert.equal(r.audit.calls, 5); assert.equal(r.audit.cost, 0.001);
+  assert.equal(r.audit.calls, 6); assert.equal(r.audit.cost, 0.0012); // +1 call: gap explainer
 });
 
 test('attribution: a deadline proposed by the freelancer in a one-line transcript is blocked', async () => {
@@ -162,4 +163,44 @@ test('the critic cannot overturn a negation that code has verified', async () =>
   const r = await orch.orchestrate({ text: T12 });
   assert.equal((r.items.find(i => i.quote === 'online payment') || {}).label, 'excluded');
   assert.ok(r.audit.dropped.some(d => /verified by code/.test(d.reason)));
+});
+
+test('gap explanations: AI text is kept only when it passes checks; bad entries fall back to engine text', async () => {
+  const text = 'Need a website for my bakery, something modern. Budget around 20k.';
+  script = {
+    extract: { items: [{ slot: 'deliverable', label: 'confirmed', quote: 'website', value: 'Website' }], contradictions: [] },
+    critic: { patches: [] },
+    missing: { missing: [
+      { slot: 'deadline', why: 'You have a "Budget around 20k" but no date, so you cannot tell whether 20k must also cover rush work.', refers_to: ['Budget around 20k'] },
+      { slot: 'scope', why: 'The client wants 8 pages, which is a lot!', refers_to: [] },
+    ] },
+    missing_repair: user => { assert.match(user, /never wrote/); return { missing: [{ slot: 'scope', why: 'Still 8 pages.' }] }; },
+    questions: goodQuestions,
+  };
+  const r = await orch.orchestrate({ text });
+  const d = r.gaps.find(g => g.slot === 'deadline'), sc = r.gaps.find(g => g.slot === 'scope');
+  assert.equal(d.source, 'ai'); assert.match(d.why, /rush work/);
+  assert.equal(sc.source, 'rules', 'invented number → engine text'); assert.match(sc.why, /page list/);
+  assert.ok(r.audit.skills.includes('missing-explainer@1.0.0'));
+  const q = seen.find(x => x.stage === 'questions');
+  assert.match(q.body.messages[1].content, /rush work/, 'question writer receives the why');
+});
+
+test('the chosen model is used for every stage; reply parts reach the rules engine', async () => {
+  const text = 'Need a website, budget 20k.\n\nActually 25k.';
+  script = { extract: { items: [], contradictions: [] }, critic: { patches: [] }, missing: { missing: [] }, questions: goodQuestions };
+  const r = await orch.orchestrate({ text, model: 'openai/gpt-4o-mini', parts: [text.indexOf('Actually')] });
+  assert.ok(seen.length > 0 && seen.every(x => x.body.model === 'openai/gpt-4o-mini'));
+  assert.ok(!r.items.some(i => i.quote === '20k' && i.label === 'confirmed'), 'reply replaces the old budget');
+  await assert.rejects(orch.orchestrate({ text: '', model: 'x' }), /non-empty/);
+});
+
+test('time budget: optional stages are skipped instead of running past the limit', async () => {
+  process.env.ORCH_BUDGET_MS = '9000';
+  try {
+    script = { extract: { items: [], contradictions: [] }, critic: { patches: [] }, missing: { missing: [] }, questions: goodQuestions };
+    const r = await orch.orchestrate({ text: 'Need a logo, 3 options.' });
+    assert.ok(!seen.some(x => x.stage === 'critic'), 'critic skipped when < 15 s left');
+    assert.ok(r.questions.length > 0);
+  } finally { delete process.env.ORCH_BUDGET_MS; }
 });

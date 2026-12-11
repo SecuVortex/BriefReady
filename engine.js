@@ -85,25 +85,30 @@
     return d[a.length][b.length];
   }
   // Phrases where a vague word is just politeness, not a requirement
-  const EXCLUDE = /\b(best regards|all the best|good (?:morning|evening|afternoon|day|night)|hope (?:you(?:'re| are)|u r) (?:good|well|doing good)|great day|quick question|nice to (?:meet|e?-?meet|connect)|sounds good|looks good|thank you so much|some time\b(?= to)|good work|great work|warm regards|kind regards|warm wishes|best wishes|good to go|have a nice day|have a great day|nice day|talk soon|reply soon|hear from you soon|see you soon|quick call|quick chat|best(?=,?\s*\n)|best(?=,?\s*$))\b/gi;
+  const EXCLUDE = /\b(everything (?:else )?is (?:fine|ok|okay|good|perfect)|best regards|all the best|good (?:morning|evening|afternoon|day|night)|hope (?:you(?:'re| are)|u r) (?:good|well|doing good)|great day|quick question|nice to (?:meet|e?-?meet|connect)|sounds good|looks good|thank you so much|some time\b(?= to)|good work|great work|warm regards|kind regards|warm wishes|best wishes|good to go|have a nice day|have a great day|nice day|talk soon|reply soon|hear from you soon|see you soon|quick call|quick chat|best(?=,?\s*\n)|best(?=,?\s*$))\b/gi;
   const LIKE_REF = /\b(?:like|similar to|same as|inspired by|copy of|clone of|jaisa|jaisi|jaise)\s+(?:the\s+)?((?:[A-Z][\w&'.-]*)(?:\s+[A-Z][\w&'.-]*)?|[a-z0-9-]+\.(?:com|in|io|co|app))/g;
   const LIKE_BRAND = /\b(?:like|similar to|same as|inspired by|copy of|clone of)\s+(?:the\s+)?(zomato|swiggy|uber|ola|rapido|airbnb|oyo|amazon|flipkart|myntra|meesho|netflix|hotstar|instagram|whatsapp|facebook|youtube|spotify|zepto|blinkit|bigbasket|paytm|phonepe|gpay|apple|nike|canva|notion|linkedin|twitter|tiktok|makemytrip|byjus|unacademy|duolingo|tinder|shopify|stripe|udemy|coursera|practo|urban company|nykaa|lenskart|cred|groww|zerodha)\b/gi;
   const BRAND_HI = hw('(?:ज़ोमैटो|जोमैटो|स्विगी|उबर|अमेज़न|फ्लिपकार्ट|ओला)\\s*(?:जैसा|जैसी|जैसे)');
 
   const FEATURES = /\b(login|log-?in|sign ?up|signup|registration|payment gateway|online payments?|payments?|cart|checkout|search|filters?|contact form|enquiry form|booking|appointments?|live chat|chat|notifications?|admin panel|cms|blog section|gallery|google maps?|maps?|reviews?|ratings?|order tracking|delivery tracking|tracking|multi-?language|whatsapp (?:button|integration)|newsletter signup|analytics|seo|dark mode|wishlist|coupons?|invoices?|online ordering|wallet|referrals?|loyalty points|rewards|subscriptions?|otp(?: login)?|google login|social login|multi-?vendor|inventory|stock management|live tracking|pay online|online pay\w*|cash on delivery|cod|class schedule|push notifications|subtitles|class booking|membership)\b/gi;
   const SCOPE_COUNT = new RegExp(`\\b${NUM}\\s+(?:[a-z-]+\\s+)?(?:pages?|screens?|sections?|posts?|articles?|blogs?|concepts?|options?|designs?|variations?|videos?|reels?|products?|logos?|banners?|slides?|words?|minutes?|mins?|seconds?|secs?)\\b`, 'gi');
-  const PAGE_NAMES = /\b(home|about(?: us)?|contact(?: us)?|services|pricing|gallery|faq|portfolio|team|testimonials|menu|shop|careers)\b/gi;
+  const PAGE_NAMES = /\b(home|about(?: us)?|contact(?: us)?|services|pricing|gallery|faq|portfolio|team|testimonials|menu|shop|careers|classes|schedule|courses|events|products|blog|booking|order|reviews|locations?)\b/gi;
   const CONTENT_CLIENT = /\b(?:i'?ll|i will|we'?ll|we will|i can|we can|i'?m going to|i shall)\s+(?:send|provide|share|give|supply|upload|email|mail)\b[^.!?\n,;]*?\b(?:content|text|copy|images?|photos?|pictures?|pics|logos?|name|details|assets|files?|videos?|footage|script|resume|cv|data|products?|prices?|menu|info(?:rmation)?|brand|guidelines|access|credentials|domain|hosting|banners?|catalog(?:ue)?|documents?|docs?|samples?|references?|audio|music)\b[^.!?\n,;]*/gi;
   const CONTENT_YOU = /\b(?:you|u)\s+(?:will\s+|need to\s+|should\s+|have to\s+|can\s+|please\s+)?(?:write|provide|source|create|arrange|handle)\s+(?:the\s+|all\s+)?(?:content|text|copy|images|photos|pictures)\b/gi;
   const CONTENT_HI = /[^.!?\n,;]{0,30}\b(?:bhej|de|send kar|provide kar|share kar)\s?(?:dunga|dungi|denge|doonga|doongi|dena)\b/gi;
   const CONTENT_DEV = /[^।.!?\n,;]{0,25}(?:भेज|दे)\s?(?:दूंगा|दूँगा|दूंगी|दूँगी|देंगे|दूगा)/gu;
   const CONTENT_PASSIVE = /\b(?:raw footage|footage|content|images|photos|files|text|assets|copy)\s+(?:will be|would be|is being)\s+(?:shared|provided|sent|given|uploaded)\b[^.!?\n,;]*/gi;
   const CONTENT_READY = /\b(?:content|text|copy|images|photos|logo|pictures|script|brief|files?)\s+(?:is\s+|are\s+)?(?:ready|available|attached|done)\b/gi;
-  const DESIGN_CONF = /https?:\/\/[^\s)]+|#[0-9a-f]{6}\b|#[0-9a-f]{3}\b|\b(?:brand guidelines|style guide|brand colou?rs?)\b|\b(?:dark|light) (?:mode|theme)\b|\b(?:red|blue|green|black|white|gold(?:en)?|yellow|orange|pink|purple|brown|gr[ae]y|navy|maroon|beige|teal|pastel)(?:\s*(?:and|&|,)\s*(?:red|blue|green|black|white|gold(?:en)?|yellow|orange|pink|purple|brown|gr[ae]y|navy|maroon|beige|teal|pastel))*\s+(?:colou?rs?|theme|palette|tones?)\b|\b(?:colou?rs?|theme|palette)\s*(?:should be|:|-|=|are|is)\s*[a-z#0-9 ,&]+/gi;
+  const DESIGN_CONF = /\bcolou?rs?\b[^.!?\n]{0,25}?\b(?:should|must|will|have to|need to)\s+be\s+(?:in\s+)?(?:red|blue|green|black|white|gold(?:en)?|yellow|orange|pink|purple|brown|gr[ae]y|navy|maroon|beige|teal|pastel|cream|ivory|silver|peach|mint|lavender|olive|coral|magenta|cyan|turquoise|saffron)(?:\s*(?:and|&|,)\s*(?:red|blue|green|black|white|gold(?:en)?|yellow|orange|pink|purple|brown|gr[ae]y|navy|maroon|beige|teal|pastel|cream|ivory|silver|peach|mint|lavender|olive|coral|magenta|cyan|turquoise|saffron))*\b|https?:\/\/[^\s)]+|#[0-9a-f]{6}\b|#[0-9a-f]{3}\b|\b(?:brand guidelines|style guide|brand colou?rs?)\b|\b(?:dark|light) (?:mode|theme)\b|\b(?:red|blue|green|black|white|gold(?:en)?|yellow|orange|pink|purple|brown|gr[ae]y|navy|maroon|beige|teal|pastel|cream|ivory|silver|peach|mint|lavender|olive|coral|magenta|cyan|turquoise|saffron)(?:\s*(?:and|&|,)\s*(?:red|blue|green|black|white|gold(?:en)?|yellow|orange|pink|purple|brown|gr[ae]y|navy|maroon|beige|teal|pastel|cream|ivory|silver|peach|mint|lavender|olive|coral|magenta|cyan|turquoise|saffron))*\s+(?:colou?rs?|theme|palette|tones?)\b|\b(?:colou?rs?|theme|palette)\s*(?:should be|:|-|=|are|is)\s*[a-z#0-9 ,&]+/gi;
   const REVISIONS = new RegExp(`\\b${NUM}\\s+(?:baar\\s+|rounds?\\s+of\\s+)?(?:revisions?|changes|iterations|corrections)\\b|\\b(?:revisions?|changes)\\s*[:=-]\\s*${NUM}\\b`, 'gi');
   const DONE = /\b(?:done when|finished when|complete when|considered (?:done|complete)|final files?(?: in| as)?|deliver(?:ed)? (?:it )?(?:as|in)|go(?:es)? live|live on (?:my|our|the) (?:domain|site)|(?:png|jpe?g|svg|pdf|eps|psd|figma|mp4|mov|docx?|google docs?|source files?|ai files?)(?:\s*(?:,|and|&|\+|\/)\s*(?:png|jpe?g|svg|pdf|eps|psd|figma|mp4|mov|docx?|source files?|ai files?))*\b)/gi;
   const PLATFORM = /\b(android|ios|iphone|both platforms|wordpress|shopify|wix|webflow|squarespace|instagram|youtube|linkedin|facebook|play ?store|app ?store|hosting|my domain|our domain|domain name|aws|vercel|netlify|godaddy|hostinger|react|django|flutter)\b/gi;
   const RESP = /\b(?:(?:i|we|my (?:partner|boss|manager|team|co-?founder)|our (?:team|manager))\s+(?:will\s+|would\s+)?(?:approve|review|sign off|decide|give (?:final )?approval)|approved by [\w ]{2,25}|final approval (?:by|from|with) [\w ]{2,25}|final (?:say|approval|decision) (?:is|will be) (?:with|by) [\w ]{2,25}|point of contact (?:is|will be) [\w ]{2,25})\b/gi;
+  // Work the client hands to the freelancer: "You will handle the hosting", "Aap Play Store pe upload kar dena"
+  const PROVIDER_TASK = /\b(?:you|u)\s+(?:will\s+|would\s+|need to\s+|have to\s+|should\s+|must\s+|can\s+|please\s+)(?:also\s+)?(?:handle|manage|take care of|set ?up|arrange|upload|publish|deploy|register|buy|purchase|configure|install|maintain|submit|integrate|connect|migrate|launch)\b[^.!?\n,;]*/gi;
+  const PROVIDER_TASK_HI = /\b(?:aap|ap|tum|aapko|apko|tumhe)\b[^.!?\n,;]{2,40}?\b(?:kar dena|kar dijiye|kar dijiyega|kar do|karna hoga|karna hai|kar lena|sambhal lena|handle kar lena)\b/gi;
+  // How the client will pay (not a payment feature of the product)
+  const PAY_METHOD = /\b(?:upi|gpay|google pay|phone ?pe|paytm|bank transfer|neft|imps|rtgs|cheque|paypal|wise|bank account)\b/gi;
   const OWNERSHIP = /\b(?:full (?:rights|ownership)|ownership|copyright|ip rights|exclusive rights|(?:i|we) (?:will )?own (?:the|all)[\w ]{0,20}|hand over (?:the )?source (?:code|files))\b/gi;
 
   // ---------- helpers ----------
@@ -208,8 +213,18 @@
   }
 
   // ---------- main ----------
+  // `parts`: start offsets of later client replies appended to the original request (see applyReply).
+  function threadWithParts(text, parts) {
+    const head = parseThread(text.slice(0, parts[0]));
+    const segs = head.segs.map(g => ({ ...g }));
+    if (!head.isThread) segs[0].end = parts[0];
+    parts.forEach((p, k) => segs.push({ start: p, hend: p, end: k + 1 < parts.length ? parts[k + 1] : text.length, isClient: true, date: null, reply: true }));
+    return { isThread: head.isThread, client: head.client, segs, replies: parts.length };
+  }
   function analyze(text, opts = {}) {
-    const thread = parseThread(text);
+    const parts = Array.isArray(opts.parts) ? opts.parts.filter(p => Number.isInteger(p) && p > 0 && p < text.length) : [];
+    const thread = parts.length ? threadWithParts(text, parts) : parseThread(text);
+    const inReply = pos => parts.length > 0 && pos >= parts[0];
     const T = mask(text, thread); // same length & offsets as text; freelancer lines + headers blanked
     const firstDate = (thread.segs.find(s => s.isClient && s.date) || {}).date;
     const msgDate = firstDate || opts.messageDate || null;
@@ -264,6 +279,18 @@
     for (const m of all(DESIGN_CONF, T)) push('confirmed', 'design', m, { value: m[0].trim() });
     for (const m of all(RESP, T)) push('confirmed', 'responsibilities', m, { value: cap(m[0]) });
     for (const m of all(OWNERSHIP, T)) push('confirmed', 'ownership', m, { value: cap(m[0]) });
+    const contentYou = all(CONTENT_YOU, T).map(m => ({ start: m.index, end: m.index + m[0].length }));
+    const DELEG = /\b(?:aap|ap)\s+(?:dekh lo|decide kar lo|decide karo)\b/i;
+    for (const m of all(PROVIDER_TASK, T).concat(all(PROVIDER_TASK_HI, T))) {
+      if (contentYou.some(c => overlaps(c, { start: m.index, end: m.index + m[0].length })) || DELEG.test(m[0])) continue;
+      const task = m[0].replace(/^(?:you|u|aap|ap|tum|aapko|apko|tumhe)\s+(?:will|would|need to|have to|should|must|can|please)?\s*(?:also\s+)?/i, '').trim();
+      push('confirmed', 'responsibilities', m, { value: 'Freelancer does: ' + task, role: 'provider_does' });
+    }
+    for (const m of all(PAY_METHOD, T)) {
+      const sn = sentenceOf(sents, m.index), seg = T.slice(sn.start, sn.end);
+      if (/\b(gateway|checkout|customers?|users?|buyers?|accept|integrat\w*|online pay\w*)\b/i.test(seg)) continue; // a feature of the product
+      push('confirmed', 'budget', m, { value: 'Payment method: ' + ({ upi: 'UPI', neft: 'NEFT', imps: 'IMPS', rtgs: 'RTGS', gpay: 'GPay', paytm: 'Paytm', phonepe: 'PhonePe', paypal: 'PayPal' }[m[0].toLowerCase().replace(/\s+/g, '')] || cap(m[0])) });
+    }
     for (const m of all(REVISIONS, T)) push('confirmed', 'revisions', m, { value: m[0] });
     for (const m of all(DONE, T)) push('confirmed', 'done', m, { value: cap(m[0]) });
     for (const m of all(PLATFORM, T)) push('confirmed', 'platform', m, { value: cap(m[0]) });
@@ -272,7 +299,7 @@
     const prevText = pos => { const g = thread.segs.findIndex(x => pos >= x.start && pos < x.end); return g > 0 ? text.slice(thread.segs[g - 1].start, thread.segs[g - 1].end) : ''; };
     const amounts = all(AMOUNT, T).concat(all(BUDGET_NUM, T).map(m => { const i = m[0].lastIndexOf(m[1]); return { index: m.index + i, 0: m[1] }; }))
       .concat(all(hw('(?:₹\\s?)?\\d[\\d,]*\\s*(?:हज़ार|हजार|लाख)'), T))
-      .concat(all(/\b\d[\d,]*(?:\.\d+)?\s?(?:k|lakhs?|lacs?)\b/gi, T).filter(m => { const s = sentenceOf(sents, m.index); return BUDGET_CUE.test(T.slice(s.start, s.end)) || BUDGET_CUE.test(prevText(m.index)); }));
+      .concat(all(/\b\d[\d,]*(?:\.\d+)?\s?(?:k|lakhs?|lacs?)\b/gi, T).filter(m => { const s = sentenceOf(sents, m.index); return BUDGET_CUE.test(T.slice(s.start, s.end)) || BUDGET_CUE.test(prevText(m.index)) || inReply(m.index); }));
     // approximate or capped amounts keep their qualifier in the quote ("under 5k", "around 30k", "up to 8,000 max")
     const APPROX_AMT = /\b(?:around|about|approx(?:imately)?\.?|roughly|under|below|less than|within|up ?to|max(?:imum)?|not more than|at most|lagbhag|takreeban|(?:do not|don'?t|not to|should not|shouldn'?t|must not|please do not)\s+(?:cross|exceed|go (?:above|beyond|over))|not exceed|लगभग|करीब)\s*(?:₹|rs\.?\s?|inr\s?)?\d[\d,]*(?:\.\d+)?\s*(?:k|lakhs?|lacs?|thousand|hazaar|hazar|हज़ार|हजार|लाख|rupees|rs)?(?:\s*(?:max(?:imum)?|tak|तक))?(?![\w\d])/gi;
     for (const m of all(/\b\d[\d,]*(?:\.\d+)?\s?(?:k|lakhs?|lacs?|thousand|hazaar|hazar|rupees|rs)\s*(?:max(?:imum)?|tak|approx\.?)(?![\w])|(?:₹\s?)?\d[\d,]*\s*(?:हज़ार|हजार|लाख)\s*तक/giu, T))
@@ -286,7 +313,7 @@
     }
     const capWord = q => /\b(under|below|less than|within|up ?to|max|not more|at most|cross|exceed|tak)\b|तक/i.test(q);
     for (const m of amounts) push('confirmed', 'budget', m, { value: m[0].replace(/[\s,;:]+$/, ''), amount: true, approx: !!m.approx, qualifier: m.approx ? (capWord(m[0]) ? 'max' : 'target') : 'exact', note: m.approx ? (capWord(m[0]) ? 'Upper limit (hard cap).' : 'Approximate target — confirm the exact figure.') : undefined });
-    for (const m of all(/\b(?:\d{1,3}\s?%\s*(?:advance|upfront|in advance)|advance payment|half (?:in )?advance|pay(?:ment)? (?:on|after) delivery|milestone payments?)\b/gi, T))
+    for (const m of all(/\b(?:\d{1,3}\s?%\s*(?:advance|upfront|in advance|on delivery|after delivery|on completion)|advance payment|half (?:in )?advance|pay(?:ment)? (?:on|after) delivery|milestone payments?|(?:the )?(?:rest|remaining|balance)(?: amount| payment)? (?:on|after|at) (?:delivery|completion|launch|handover)|(?:baaki|baki) (?:payment )?delivery (?:pe|par|ke baad)|in (?:two|2|three|3) (?:installments|instalments|parts))\b/gi, T))
       push('confirmed', 'budget', m, { value: 'Payment terms: ' + m[0] });
 
     for (const m of all(ABS_DATE, T).concat(all(hw(`\\d{1,2}\\s*(?:${HI_MONTH})(?:\\s*\\d{4})?`), T))) {
@@ -389,11 +416,43 @@
       const c = clauseOf(it.start, it.end), pre = T.slice(c.start, it.start), post = T.slice(it.end, c.end);
       const sent = sentenceOf(sents, it.start), sentence = T.slice(sent.start, sent.end);
       if (it.slot === 'design' && DELEGATE.test(T.slice(c.start, c.end))) { it.label = 'drop'; continue; }
+      if (it.slot === 'deliverable' && /^\s+(?:features?|pages?|screens?|sections?|functions?)\b/i.test(post)) continue; // "no app features" negates the features, not the app
       if (it.slot !== 'scope' && !UNSURE.test(pre) && (NEG_PRE.test(pre) || NEG_POST.test(post))) { it.label = 'excluded'; it.note = 'Client said this is NOT needed.'; continue; }
       if (FUTURE.test(sentence) && it.slot !== 'design') { it.label = 'unclear'; it.cat = 'future'; it.note = 'Mentioned as later / optional — confirm if it is part of this project.'; continue; }
       if (UNSURE.test(pre) || UNSURE.test(post)) { it.label = 'unclear'; it.cat = 'uncertain'; it.note = 'Client sounded unsure about this.'; }
     }
     final = final.filter(it => it.label !== 'drop');
+    // "Payment via UPI, 50% advance": the client paying the freelancer, not a payment feature of the product
+    const CLIENT_PAYS = /\b(?:advance|upfront|on delivery|after delivery|installments?|instalments?|milestones?|i will pay|we will pay|i'?ll pay|we'?ll pay|karunga|karungi|karenge|kar dunga|kar denge|denge|dunga)\b/i;
+    final = final.filter(it => {
+      if (it.slot !== 'features' || !/^pay(?:ments?)?$/i.test(it.quote)) return true;
+      const sn = sentenceOf(sents, it.start), seg = T.slice(sn.start, sn.end);
+      if (/\b(gateway|checkout|customers?|users?|buyers?|accept|online)\b/i.test(seg)) return true;
+      return !(CLIENT_PAYS.test(seg) || all(PAY_METHOD, seg).length);
+    });
+    // Exceptions. "No login needed except for the admin": login is excluded, but admin login is wanted.
+    // "All pages except the blog": the blog is left out. "No features except login": login is wanted.
+    const EXC_WORD = /\b(?:except|other than|apart from|but not|siwaay|siway)\b/i;
+    const EXC_AFTER = /^\s*(?:is\s+|are\s+)?(?:needed|required|wanted|necessary)?\s*,?\s*(?:except|other than|apart from|but not|siwaay|siway)\s+(?:for\s+)?(?:the\s+|our\s+|my\s+)?([\p{L}][\p{L}\s-]{1,30}?)(?=[.!?,;\n]|\s+(?:and|but|or)\s|$)/iu;
+    const EXC_BEFORE = /\b(?:except|other than|apart from|but not|siwaay|siway)\s+(?:for\s+)?(?:the\s+)?$/i;
+    const negBeforeExcept = it => {
+      const pre = T.slice(Math.max(0, it.start - 60), it.start), k = pre.search(/\b(?:except|other than|apart from|siwaay|siway)\b(?![^]*\b(?:except|other than|apart from|siwaay|siway)\b)/i);
+      return k >= 0 && NEG_PRE.test(pre.slice(0, k).split(/[.!?\n]/).pop());
+    };
+    for (const it of final.slice()) {
+      if (it.label === 'excluded' && ['features', 'platform', 'scope'].includes(it.slot)) {
+        const m = EXC_AFTER.exec(T.slice(it.end, it.end + 60));
+        if (!m) continue;
+        const lead = m[0].search(EXC_WORD), q = m[0].slice(lead).replace(/\s+$/, ''), who = m[1].trim();
+        it.value = `${it.value || cap(it.quote)} — except ${who}`;
+        it.note = `Not needed, except ${who}.`;
+        final.push({ id: 'x' + it.id, label: 'confirmed', slot: it.slot, quote: q, start: it.end + lead, end: it.end + lead + q.length, msg: it.msg, value: `${cap(it.quote)} only for ${who}`, note: `The client excluded ${it.quote} in general but wants it for ${who}.` });
+      } else if (it.label === 'confirmed' && ['features', 'platform'].includes(it.slot)) {
+        if (EXC_BEFORE.test(T.slice(Math.max(0, it.start - 25), it.start)) && !negBeforeExcept(it)) { it.label = 'excluded'; it.note = 'Named as an exception — not wanted.'; }
+      } else if (it.label === 'confirmed' && it.slot === 'deliverable') {
+        if (EXC_BEFORE.test(T.slice(Math.max(0, it.start - 25), it.start)) && !negBeforeExcept(it)) { it.slot = 'scope'; it.label = 'excluded'; it.value = cap(it.quote); it.note = 'Named as an exception — not wanted.'; }
+      }
+    }
     // inside "whatever you think is best" the vague word is part of the delegation, not a separate requirement
     final = final.filter(it => !(it.label === 'unclear' && ['style', 'quality'].includes(it.cat) && DELEGATE.test(T.slice(sentenceOf(sents, it.start).start, sentenceOf(sents, it.start).end))));
     // a standalone "maybe" / "not sure" is redundant once an item in the same sentence carries that context
@@ -422,8 +481,28 @@
       const live = o => o.label !== 'superseded';
       for (const v of vals) {
         if (!live(v)) continue;
-        if (thread.isThread && v.msg < lastMsg) { v.label = 'superseded'; v.note = 'Replaced by a later client message.'; }
+        if ((thread.isThread || parts.length) && v.msg < lastMsg) { v.label = 'superseded'; v.note = parts.length && inReply(vals.find(o => o.msg === lastMsg).start) ? 'Replaced by the client\'s reply.' : 'Replaced by a later client message.'; }
         else if (vals.filter(o => o.msg === v.msg && live(o)).length > 1 && new Set(vals.filter(o => o.msg === v.msg && live(o)).map(o => norm(o.quote))).size > 1) { v.label = 'unclear'; v.cat = 'conflict'; v.others = vals.filter(o => o !== v && o.msg === v.msg && live(o)).map(o => o.quote); v.note = 'Conflicts with: ' + v.others.map(q => `“${q}”`).join(', '); }
+      }
+    }
+    // Client replies: a later answer replaces or settles what the earlier message left open.
+    if (parts.length) {
+      const norm = q => q.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+      for (const it of final) {
+        if (it.label === 'superseded' || inReply(it.start)) continue;
+        const later = final.filter(o => o !== it && o.msg > it.msg && o.slot === it.slot && o.label !== 'superseded');
+        if (!later.length) continue;
+        if (it.label === 'unclear') {
+          const ans = later.find(o => o.label === 'confirmed' || o.label === 'excluded');
+          if (ans) { it.label = 'resolved'; it.note = `Answered in the client's reply: “${ans.quote}”`; }
+        } else if (it.label === 'confirmed' || it.label === 'excluded') {
+          // same thing, opposite answer ("login" confirmed, then "no login"), or a new count for the same scope
+          const flip = later.find(o => (o.label === 'confirmed' || o.label === 'excluded') && o.label !== it.label && norm(o.quote) === norm(it.quote));
+          const recount = it.slot === 'scope' && /\d/.test(it.quote) && later.find(o => o.label === 'confirmed' && /\d/.test(o.quote));
+          const rerev = it.slot === 'revisions' && later.find(o => o.label === 'confirmed');
+          const by = flip || recount || rerev;
+          if (by) { it.label = 'superseded'; it.note = `Replaced by the client's reply: “${by.quote}”`; }
+        }
       }
     }
     // Unclear wording later answered by a concrete value (e.g. "ASAP" ... later "by 20 Jan")
@@ -443,7 +522,7 @@
     const applicable = SLOTS.filter(s => !(SKIP[kind] || []).includes(s.id));
     const missing = applicable.filter(s => !verified.some(it => it.label === 'confirmed' && it.slot === s.id))
       .map(s => ({ id: 'm-' + s.id, label: 'missing', slot: s.id }));
-    return { text, kind, items: verified, missing, slots: applicable, dropped, messageDate: msgDate, thread: { isThread: thread.isThread, client: thread.client, messages: thread.segs.filter(s => s.isClient).length } };
+    return { text, kind, items: verified, missing, slots: applicable, dropped, messageDate: msgDate, thread: { isThread: thread.isThread, client: thread.client, messages: thread.segs.filter(s => s.isClient).length, replies: parts.length }, parts };
   }
 
   function finalizeMissing(r) {
@@ -571,27 +650,32 @@
   }
   // Most decision-critical slots first, so the client answers what blocks the quote.
   const PRIORITY = ['deliverable', 'scope', 'features', 'deadline', 'budget', 'content', 'design', 'done', 'revisions', 'platform', 'responsibilities', 'ownership'];
-  function questions(result, state = {}, lang = 'en') {
+  // At most `limit` questions (default 6), most decision-critical first:
+  // conflicts and either/or choices, then unclear and missing items by how much they block the quote.
+  const QUESTION_LIMIT = 6;
+  function questions(result, state = {}, lang = 'en', limit = QUESTION_LIMIT) {
     const UQ = lang === 'hi' ? unclearHi : unclearQ, MQ = lang === 'hi' ? MISSING_HI : MISSING_Q;
     const rank = slot => PRIORITY.indexOf(slot);
-    const out = [];
+    const cand = [];
     const unclear = result.items.filter(it => labelOf(it, state) === 'unclear').sort((a, b) => rank(a.slot) - rank(b.slot) || a.start - b.start);
     const seenChoice = new Set();
     for (const it of unclear) {
       if (it.cat === 'choice') { const key = [it.quote].concat(it.others || []).sort().join('|'); if (seenChoice.has(key)) continue; seenChoice.add(key); }
-      out.push(UQ(it));
+      const urgent = it.cat === 'conflict' || it.cat === 'choice';
+      cand.push({ score: (urgent ? -100 : 0) + rank(it.slot) * 2 + (it.cat === 'future' ? 30 : 0), text: UQ(it), start: it.start });
     }
     // approximate / capped budget: confirmed, but the exact cap still matters for the quote
     for (const it of result.items) if (labelOf(it, state) === 'confirmed' && it.approx && it.slot === 'budget')
-      out.push(lang === 'hi' ? `Aapne "${it.quote}" bola — kya ye maximum budget hai, aur payment kaise karenge (advance + delivery pe)?` : `You mentioned "${it.quote}" — is that your maximum, and how would you like to split payment (e.g. advance + on delivery)?`);
+      cand.push({ score: rank('budget') * 2 + 1, start: it.start, text: lang === 'hi' ? `Aapne "${it.quote}" bola — kya ye maximum budget hai, aur payment kaise karenge (advance + delivery pe)?` : `You mentioned "${it.quote}" — is that your maximum, and how would you like to split payment (e.g. advance + on delivery)?` });
     const unclearSlots = new Set(unclear.map(it => it.slot));
-    for (const m of result.missing.slice().sort((a, b) => rank(a.slot) - rank(b.slot))) {
+    for (const m of result.missing) {
       if (state[m.id] === 'dismissed') continue;
       if (confirmedFor(result, m.slot, state).length) continue;
       if (unclearSlots.has(m.slot)) continue; // already asked via the unclear item
-      out.push(MQ[m.slot](result.kind));
+      cand.push({ score: rank(m.slot) * 2 + 1, start: Infinity, text: MQ[m.slot](result.kind) });
     }
-    return [...new Set(out)];
+    cand.sort((a, b) => a.score - b.score || a.start - b.start);
+    return [...new Set(cand.map(c => c.text))].slice(0, limit);
   }
   function labelOf(it, state) { return state[it.id] || it.label; }
   function confirmedFor(result, slot, state) { return result.items.filter(it => it.slot === slot && labelOf(it, state) === 'confirmed'); }
@@ -634,6 +718,139 @@
     return lines.join('\n');
   }
 
-  const api = { analyze, questions, brief, completeness, verify, confidence, mergeAI, clientView, SLOTS, SLOT_NAME, labelOf, VERSION: '4.1.0' };
+
+  // ---------- what is missing, and why it matters for THIS kind of job ----------
+  // Plain, freelancer-facing reasons. No statistics or claims we cannot back up.
+  const MISSING_WHY = {
+    deliverable: () => 'Nothing says what to make, so nothing can be priced or planned yet.',
+    scope: k => ({
+      web: 'There is no page list, so you cannot price the site or say when an extra page is extra work.',
+      app: 'There is no screen list, so you cannot estimate the build or tell when a new screen is extra work.',
+      design: 'The number of concepts is not stated, so the client may expect more options than you priced.',
+      content: 'The number of pieces and their length are not stated, so you cannot price the writing.',
+      video: 'The number of videos and their length are not stated, so you cannot price the edit.',
+      service: 'The channels and how long the work runs are not stated, so you cannot price a monthly fee.',
+    }[k] || 'The size of the job is not stated, so you cannot price it.'),
+    features: k => k === 'app'
+      ? 'No app functions are confirmed. Login, payments or notifications each add build time, so the quote may miss work the client expects.'
+      : 'No functions are confirmed. Forms, payments, logins or an admin panel each add build time, so the quote may miss work the client expects.',
+    content: k => k === 'content'
+      ? 'Source material, briefs or keywords are not mentioned, so you may have to research everything yourself.'
+      : k === 'design' ? 'It is not stated who supplies the text, photos or brand files that go into the design, so the work can stall waiting for them.'
+      : 'It is not stated who supplies the text, photos and logo. If you wait for them, the work stalls; if you make them, that is unpaid work.',
+    design: () => 'There are no colours, fonts or reference examples, so the first draft is a guess and may be redone.',
+    responsibilities: () => 'No one is named to review and approve, so feedback can be slow or come from several people who disagree.',
+    deadline: () => 'There is no date, so you cannot plan the work or tell whether it needs rush pricing.',
+    budget: () => 'There is no budget or payment plan, so you may quote above what the client can pay, or below what the work costs.',
+    revisions: () => 'There is no limit on revisions, so changes can continue without end and without extra pay.',
+    done: k => ({
+      web: 'It is not agreed when the job is finished (live on their domain, or files handed over), so the final payment has no clear trigger.',
+      app: 'It is not agreed whether the job ends at a store release or a working build, so the final payment has no clear trigger.',
+      design: 'The final file formats are not stated, so handover can turn into extra export work.',
+      content: 'The delivery form is not stated (document, published, SEO-ready), so the finish line is open.',
+      video: 'The final format and resolution are not stated, so you may have to export again.',
+      service: 'There is no target (leads, traffic, sales), so no one can say whether the work succeeded.',
+    }[k] || 'It is not agreed when the job counts as finished, so the final payment has no clear trigger.'),
+    platform: k => ({
+      web: 'It is not stated who arranges and pays for the domain and hosting.',
+      app: 'Android, iOS or both is not stated, and that changes the build and testing work.',
+      service: 'The accounts you will work in, and whether you get access, are not stated.',
+      content: 'Where it will be published is not stated, which decides the format and any SEO work.',
+      video: 'The platform is not stated, and each platform needs a different size and length.',
+    }[k] || 'Where it will run or be published is not stated.'),
+    ownership: () => 'It is not stated whether source files and rights pass to the client after payment, so handover terms are open.',
+  };
+  const MISSING_AFFECTS = { deliverable: 'price', scope: 'price', features: 'price', budget: 'price', deadline: 'timeline', content: 'timeline', responsibilities: 'timeline', design: 'rework', revisions: 'rework', done: 'handover', ownership: 'handover', platform: 'setup' };
+  const MISSING_PRIORITY = { deliverable: 'high', scope: 'high', features: 'high', deadline: 'high', budget: 'high', content: 'medium', design: 'medium', done: 'medium', platform: 'medium', revisions: 'low', responsibilities: 'low', ownership: 'low' };
+
+  // One entry per slot that has no confirmed item. status "vague": the client touched it, but only with unclear words.
+  function explainMissing(result, state = {}) {
+    const P = { high: 0, medium: 1, low: 2 };
+    const rank = slot => P[MISSING_PRIORITY[slot]] * 100 + PRIORITY.indexOf(slot);
+    const out = [];
+    for (const m of result.missing.slice().sort((a, b) => rank(a.slot) - rank(b.slot))) {
+      if (state[m.id] === 'dismissed' || confirmedFor(result, m.slot, state).length) continue;
+      const vague = result.items.filter(it => it.slot === m.slot && labelOf(it, state) === 'unclear').sort((a, b) => a.start - b.start);
+      const why = MISSING_WHY[m.slot](result.kind);
+      const ev = vague[0];
+      out.push({
+        slot: m.slot,
+        name: SLOT_NAME[m.slot],
+        status: ev ? 'vague' : 'not_mentioned',
+        evidence: ev ? { quote: ev.quote, start: ev.start, end: ev.end } : null,
+        why: ev ? `The client only said "${ev.quote}", which is not clear enough to act on. ${why}` : why,
+        affects: MISSING_AFFECTS[m.slot],
+        priority: MISSING_PRIORITY[m.slot],
+        question: ev ? unclearQ(ev) : MISSING_Q[m.slot](result.kind),
+        questionHi: ev ? unclearHi(ev) : MISSING_HI[m.slot](result.kind),
+      });
+    }
+    return out;
+  }
+
+  // Replace a result's items with a reviewed list (e.g. after the AI review). Every quote is re-verified
+  // against the text; anything that is not the client's exact words at its offsets is dropped.
+  function withItems(result, items) {
+    const T = result.text, keep = [];
+    for (const it of items || []) {
+      if (!it || !['confirmed', 'unclear', 'excluded', 'superseded', 'resolved'].includes(it.label)) continue;
+      if (!SLOT_NAME[it.slot] || T.slice(it.start, it.end) !== it.quote) continue;
+      keep.push({ ...it, verified: true });
+    }
+    keep.sort((a, b) => a.start - b.start);
+    const r = { ...result, items: keep };
+    r.missing = r.slots.filter(s => !keep.some(it => it.label === 'confirmed' && it.slot === s.id)).map(s => ({ id: 'm-' + s.id, label: 'missing', slot: s.id }));
+    return r;
+  }
+
+  // ---------- client reply loop ----------
+  // texts[0] is the original request, texts[1..] are the client's replies in order. Returns every version
+  // of the analysis and, for the newest one, what changed compared with the version before it.
+  const REPLY_SEP = '\n\n';
+  function applyReply(texts, opts = {}) {
+    const list = (Array.isArray(texts) ? texts : [texts]).map(t => String(t || '').replace(/\r\n?/g, '\n').trim()).filter(Boolean);
+    if (!list.length) throw new Error('applyReply needs the original request text.');
+    const versions = [];
+    for (let v = 1; v <= list.length; v++) {
+      const used = list.slice(0, v), parts = [];
+      let text = used[0];
+      for (const r of used.slice(1)) { parts.push(text.length + REPLY_SEP.length); text += REPLY_SEP + r; }
+      const result = analyze(text, { ...opts, parts });
+      versions.push({ version: v, text, parts, result, completeness: completeness(result) });
+    }
+    const latest = versions[versions.length - 1];
+    return { versions, latest, changes: versions.length > 1 ? diffVersions(versions[versions.length - 2], latest) : null };
+  }
+  function diffVersions(prev, next) {
+    const lastPart = next.parts[next.parts.length - 1];
+    const fromReply = it => it.start >= lastPart;
+    const live = it => it.label !== 'superseded' && it.label !== 'resolved';
+    const show = it => ({ slot: it.slot, name: SLOT_NAME[it.slot], label: it.label, value: it.value || it.quote, quote: it.quote, start: it.start, end: it.end });
+    const prevById = new Map(prev.result.items.map(it => [it.start + ':' + it.quote, it]));
+    const replaced = [], resolved = [], added = [];
+    for (const it of next.result.items) {
+      const before = prevById.get(it.start + ':' + it.quote);
+      if (before && before.label !== it.label && it.label === 'superseded') {
+        const by = next.result.items.find(o => fromReply(o) && o.slot === it.slot && live(o) && it.note && it.note.includes(o.quote)) || next.result.items.find(o => fromReply(o) && o.slot === it.slot && live(o));
+        replaced.push({ ...show(it), from: before.label === 'excluded' ? `Not needed: ${it.value || it.quote}` : it.value || it.quote, to: by ? (by.label === 'excluded' ? `Not needed: ${by.value || by.quote}` : by.value || by.quote) : null, byQuote: by ? by.quote : null });
+      } else if (before && before.label === 'unclear' && it.label === 'resolved') {
+        const by = next.result.items.find(o => fromReply(o) && o.slot === it.slot && live(o));
+        resolved.push({ ...show(it), was: it.quote, now: by ? by.value || by.quote : null, byQuote: by ? by.quote : null });
+      }
+    }
+    for (let k = resolved.length - 1; k >= 0; k--) if (replaced.some(r => r.slot === resolved[k].slot && r.byQuote === resolved[k].byQuote)) resolved.splice(k, 1);
+    for (const it of next.result.items) if (fromReply(it) && live(it) && !replaced.some(r => r.byQuote === it.quote) && !resolved.some(r => r.byQuote === it.quote)) added.push(show(it));
+    const prevMissing = new Set(prev.result.missing.map(m => m.slot));
+    const nowMissing = new Set(next.result.missing.map(m => m.slot));
+    return {
+      fromVersion: prev.version, toVersion: next.version,
+      completeness: { before: prev.completeness, after: next.completeness },
+      added, replaced, resolved,
+      filled: [...prevMissing].filter(s => !nowMissing.has(s)).map(s => SLOT_NAME[s]),
+      stillMissing: [...nowMissing].map(s => SLOT_NAME[s]),
+    };
+  }
+
+  const api = { analyze, withItems, applyReply, diffVersions, questions, explainMissing, brief, completeness, verify, confidence, mergeAI, clientView, SLOTS, SLOT_NAME, labelOf, VERSION: '4.3.0' };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.BriefReady = api;
 })(this);

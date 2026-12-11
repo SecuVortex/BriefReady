@@ -788,3 +788,16 @@ table.ev {
   .stage-switcher { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .stage-switcher button { padding: 0 var(--space-sm, 12px); }
 }
+.live-run__gaps { border-top: var(--rule-hair) solid var(--color-rule); padding-top: 8px; }
+.live-run__gaps-title { font-weight: 600; margin-bottom: 4px; color: var(--color-miss); }
+.live-run__gaps ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.live-run__gaps li { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: baseline; }
+.live-run__gaps li p { grid-column: 1 / -1; margin: 0; color: var(--color-muted); line-height: 1.4; }
+.live-run__gap-status { font-size: 0.7rem; color: var(--color-muted); }
+
+/* ---------- real-message accuracy ---------- */
+.real-accuracy { margin-top: var(--space-lg, 28px); padding-top: var(--space-md, 18px); border-top: var(--rule-hair) solid var(--color-rule); max-width: 68ch; }
+.real-accuracy h3 { margin: 0 0 6px; font-size: 1rem; }
+.real-accuracy p { margin: 0 0 8px; color: var(--color-muted); }
+.figures--small dd { font-size: 1.6rem; }
+.real-accuracy__baseline { font-size: 0.85rem; }

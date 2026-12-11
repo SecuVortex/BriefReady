@@ -62,7 +62,7 @@ function timedAnalyze(text: string, messageDate?: string) {
   const items = r.items
     .filter((i) => i.label !== "resolved")
     .map((i) => ({ ...i, ok: text.slice(i.start, i.end) === i.quote }));
-  return { text, r, ms, items, completeness: BriefReady.completeness(r), missing: r.missing.map((m) => BriefReady.SLOT_NAME[m.slot] || m.slot) };
+  return { text, r, ms, items, gaps: (BriefReady.explainMissing(r) as Array<{ slot: string; name: string; status: string; why: string; priority: string; evidence: { quote: string } | null }>).filter((g) => g.priority === "high").slice(0, 3), completeness: BriefReady.completeness(r), missing: r.missing.map((m) => BriefReady.SLOT_NAME[m.slot] || m.slot) };
 }
 
 export function HeroLiveRun() {
@@ -183,6 +183,20 @@ export function HeroLiveRun() {
             ))}
             {run.items.length === 0 && <li className="is-empty">No requirements found in this text.</li>}
           </ol>
+          {done && run.gaps.length > 0 && (
+            <div className="live-run__gaps">
+              <div className="live-run__gaps-title">Missing before you can quote</div>
+              <ul>
+                {run.gaps.map((g) => (
+                  <li key={g.slot}>
+                    <strong>{g.name}</strong>
+                    <span className="live-run__gap-status">{g.status === "vague" ? `vague: “${g.evidence?.quote}”` : "not mentioned"}</span>
+                    <p>{g.status === "vague" ? g.why.replace(/^The client only said "[^"]*", which is not clear enough to act on\. /, "") : g.why}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {done && (
             <div className="live-run__summary">
               <strong>{run.completeness}% complete</strong>

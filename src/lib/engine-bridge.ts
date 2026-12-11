@@ -1,5 +1,32 @@
 import BriefReady from "../../engine.js";
 
+export interface EngineGap {
+  slot: string;
+  name: string;
+  status: "vague" | "not_mentioned";
+  evidence: { quote: string; start: number; end: number } | null;
+  why: string;
+  affects: "price" | "timeline" | "rework" | "handover" | "setup";
+  priority: "high" | "medium" | "low";
+  question: string;
+  questionHi: string;
+}
+
+/** The gap list as the AI model sees it: enough to explain each gap without inventing reasons. */
+export function gapsForModel(gaps: EngineGap[]) {
+  return gaps.map((g) => ({
+    slot: g.slot,
+    name: g.name,
+    status: g.status,
+    clientWords: g.evidence?.quote ?? null,
+    priority: g.priority,
+    affects: g.affects,
+    whyItMatters: g.why,
+    askClient: g.question,
+    askClientHinglish: g.questionHi,
+  }));
+}
+
 export interface BriefItem {
   id: string;
   slot: string;
@@ -44,6 +71,8 @@ export interface RoadmapPhase {
 
 export interface BriefArtifactBundle {
   analysis: BriefAnalysisResult;
+  /** Every unsettled slot, with a job-specific reason and the question to ask. */
+  gaps: EngineGap[];
   completeness: number;
   confidence: { low: boolean; reasons: string[] };
   roadmap: RoadmapPhase[];
@@ -58,69 +87,56 @@ export interface BriefArtifactBundle {
 
 interface SlotGuidance {
   priority: "P0 — Blocker" | "P1 — Commercial & Handoff";
-  riskIfMissing: string;
   recommendedClause: string;
 }
 
 const SLOT_GUIDANCE: Record<string, SlotGuidance> = {
   deliverable: {
     priority: "P0 — Blocker",
-    riskIfMissing: "Primary output type is undefined; architecture, estimate, and team stack cannot be locked.",
     recommendedClause: "Confirm the exact primary deliverable (e.g., marketing website, web app, mobile app, brand kit).",
   },
   scope: {
     priority: "P0 — Blocker",
-    riskIfMissing: "Unbounded page count, screens, or deliverables easily cause silent scope creep.",
     recommendedClause: "Lock an exact list of pages, screens, or asset deliverables in Phase 1 before quoting.",
   },
   features: {
     priority: "P0 — Blocker",
-    riskIfMissing: "Interactive features (forms, checkout, integrations, CMS) dominate engineering effort.",
     recommendedClause: "List every Phase 1 workflow explicitly and defer unconfirmed features to a change order.",
   },
   deadline: {
     priority: "P0 — Blocker",
-    riskIfMissing: "Without a calendar go-live date, sprint cadence and rush pricing cannot be validated.",
     recommendedClause: "Lock a calendar launch date conditional on timely client asset and feedback turnaround.",
   },
   budget: {
     priority: "P0 — Blocker",
-    riskIfMissing: "Effort and architectural trade-offs remain unaligned; risk of wasted proposal cycles.",
     recommendedClause: "Confirm fixed budget ceiling and payment schedule (e.g., 50% kickoff / 50% pre-launch).",
   },
   content: {
     priority: "P1 — Commercial & Handoff",
-    riskIfMissing: "Missing copy, product photos, or media is the #1 cause of studio launch delays.",
     recommendedClause: "Specify whether the client provides final copy/media before build or commissions copywriting separately.",
   },
   design: {
     priority: "P1 — Commercial & Handoff",
-    riskIfMissing: "Subjective adjectives ('modern', 'clean') lead to misaligned mockups and extra rework.",
     recommendedClause: "Collect 2–3 reference links plus brand colours/fonts before starting visual design.",
   },
   responsibilities: {
     priority: "P1 — Commercial & Handoff",
-    riskIfMissing: "Undefined reviewer turnaround and setup duties stall staging approvals.",
     recommendedClause: "Assign a single client point of contact with a 48-hour feedback SLA per milestone.",
   },
   revisions: {
     priority: "P1 — Commercial & Handoff",
-    riskIfMissing: "Unlimited open-ended revision loops erode margin and push delivery dates indefinitely.",
     recommendedClause: "Propose 2 consolidated revision rounds per milestone; additional rounds billed as a change request.",
   },
   done: {
     priority: "P1 — Commercial & Handoff",
-    riskIfMissing: "Unclear acceptance criteria delay final sign-off and final invoice release.",
     recommendedClause: "Define completion as desktop/mobile responsiveness QA, staging approval, and production deployment.",
   },
   platform: {
     priority: "P1 — Commercial & Handoff",
-    riskIfMissing: "Domain, hosting, SSL, CMS, or third-party subscriptions add unexpected cost/ops overhead.",
     recommendedClause: "Confirm target hosting/domain provider and ensure client pays third-party SaaS/API fees directly.",
   },
   ownership: {
     priority: "P1 — Commercial & Handoff",
-    riskIfMissing: "Source repository, admin credentials, and IP handoff expectations remain ambiguous.",
     recommendedClause: "Transfer full code repository, admin access, and design assets upon settlement of final invoice.",
   },
 };
@@ -224,18 +240,33 @@ export function formatItemDisplay(it: BriefItem): { value: string; statusNote: s
   }
 }
 
+export interface BundleOverride {
+  /** Explained gaps from the AI review (already checked by code). */
+  gaps?: EngineGap[];
+  /** Questions from the AI review (already linted by code). */
+  questionsEn?: string[];
+  questionsHi?: string[];
+}
+
 export function analyzeRequest(text: string, opts?: { messageDate?: string }): BriefArtifactBundle {
   const cleanText = stripPromptWrapper(text);
   const analysis = BriefReady.analyze(cleanText, {
     messageDate: opts?.messageDate || undefined,
   }) as BriefAnalysisResult;
+  return buildBundle(analysis);
+}
 
+/** Builds the brief, roadmap, questions and report from any verified analysis (rules, AI review, or a client reply). */
+export function buildBundle(analysis: BriefAnalysisResult, override?: BundleOverride): BriefArtifactBundle {
   const state: Record<string, string> = {};
   const completeness = BriefReady.completeness(analysis, state) as number;
   const confidence = BriefReady.confidence(analysis) as { low: boolean; reasons: string[] };
 
-  const qEnList = BriefReady.questions(analysis, state, "en") as string[];
-  const qHiList = BriefReady.questions(analysis, state, "hi") as string[];
+  const gaps = override?.gaps ?? (BriefReady.explainMissing(analysis, state) as EngineGap[]);
+  const gapFor = (slot: string) => gaps.find((g) => g.slot === slot);
+  const gapStatus = (g?: EngineGap) => (g?.status === "vague" ? `Vague: “${g.evidence?.quote}”` : "Not mentioned");
+  const qEnList = override?.questionsEn?.length ? override.questionsEn : (BriefReady.questions(analysis, state, "en") as string[]);
+  const qHiList = override?.questionsHi?.length ? override.questionsHi : (BriefReady.questions(analysis, state, "hi") as string[]);
 
   const questionsEnglish = qEnList.length
     ? "Thanks for sharing the details! Before locking the final quote and timeline, could you please confirm a few points?\n\n" +
@@ -379,19 +410,16 @@ export function analyzeRequest(text: string, opts?: { messageDate?: string }): B
     briefLines.push("_All 12 tracked scope slots are covered._", "");
   } else {
     briefLines.push(
-      "> Items below were **not mentioned** by the client. Recommended terms are proposed studio guardrails and must be approved by the client before work begins.",
+      "> The client either did not mention these, or mentioned them too vaguely to act on. The suggested terms are your proposal and need the client's agreement before work starts.",
       "",
-      "| Missing Slot | Priority | Risk If Left Unanswered | Recommended Studio Clause (Needs Sign-Off) |",
-      "|---|---|---|---|",
+      "| Missing Slot | Status | Why it matters for this job | Ask the client | Suggested term (needs sign-off) |",
+      "|---|---|---|---|---|",
     );
     for (const m of analysis.missing) {
-      const g = SLOT_GUIDANCE[m.slot] || {
-        priority: "P1 — Commercial & Handoff",
-        riskIfMissing: "Left unaddressed in the client message.",
-        recommendedClause: `Confirm ${SLOT_NAMES[m.slot] || m.slot} in writing before kickoff.`,
-      };
+      const gap = gapFor(m.slot);
+      const g = SLOT_GUIDANCE[m.slot] || { priority: "P1 — Commercial & Handoff", recommendedClause: `Confirm ${SLOT_NAMES[m.slot] || m.slot} in writing before kickoff.` };
       briefLines.push(
-        `| **${escMd(SLOT_NAMES[m.slot] || m.slot)}** | ${g.priority} | ${escMd(g.riskIfMissing)} | ${escMd(g.recommendedClause)} |`,
+        `| **${escMd(SLOT_NAMES[m.slot] || m.slot)}** (${g.priority}) | ${escMd(gapStatus(gap))} | ${escMd(gap?.why || "Not stated.")} | ${escMd(gap?.question || "")} | ${escMd(g.recommendedClause)} |`,
       );
     }
     briefLines.push("");
@@ -569,7 +597,8 @@ export function analyzeRequest(text: string, opts?: { messageDate?: string }): B
   const missingRowsHtml = analysis.missing
     .map((m) => {
       const g = SLOT_GUIDANCE[m.slot];
-      return `<tr><td><strong>${esc(SLOT_NAMES[m.slot] || m.slot)}</strong></td><td>${esc(g?.priority || "P1")}</td><td>${esc(g?.riskIfMissing || "Not mentioned")}</td><td>${esc(g?.recommendedClause || "")}</td></tr>`;
+      const gap = gapFor(m.slot);
+      return `<tr><td><strong>${esc(SLOT_NAMES[m.slot] || m.slot)}</strong><br><small>${esc(g?.priority || "P1")} · ${esc(gapStatus(gap))}</small></td><td>${esc(gap?.why || "Not stated.")}</td><td>${esc(gap?.question || "")}</td><td>${esc(g?.recommendedClause || "")}</td></tr>`;
     })
     .join("");
 
@@ -582,7 +611,7 @@ export function analyzeRequest(text: string, opts?: { messageDate?: string }): B
     )
     .join("");
 
-  const reportHtml = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>BriefReady Report — ${esc(projectTitle)}</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:920px;margin:40px auto;padding:0 24px;line-height:1.58;color:#18181b;background:#fff}h1{font-size:1.75rem;margin-bottom:6px}h2{margin-top:32px;padding-bottom:6px;border-bottom:1px solid #e4e4e7;font-size:1.2rem}h3{font-size:1rem;margin-bottom:6px}.meta{display:flex;gap:18px;flex-wrap:wrap;padding:12px 16px;background:#f4f4f5;border-radius:10px;font-size:.9rem;margin:14px 0}.verdict{padding:12px 16px;background:#fef3c7;border-left:4px solid #d97706;border-radius:6px;margin:14px 0;font-size:.94rem}table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem}th,td{text-align:left;padding:10px;border-bottom:1px solid #e4e4e7;vertical-align:top}th{background:#fafafa;font-weight:600}.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.75rem;font-weight:600}.badge--confirmed{background:#dcfce7;color:#166534}.badge--unclear{background:#fef3c7;color:#92400e}.badge--excluded{background:#fee2e2;color:#991b1b}.badge--superseded{background:#e4e4e7;color:#3f3f46}.phase{padding:14px 16px;border:1px solid #e4e4e7;border-radius:10px;margin:12px 0}.qbox{white-space:pre-wrap;background:#f8fafc;border:1px solid #cbd5e1;padding:14px 16px;border-radius:8px;font-size:.92rem}small{color:#52525b}</style></head><body><h1>BriefReady Scope &amp; Verification Report — ${esc(projectTitle)}</h1><div class="meta"><span><strong>Client:</strong> ${esc(clientLabel)}</span><span><strong>Job Type:</strong> ${esc(analysis.kind)}</span><span><strong>Completeness:</strong> ${completeness}%</span><span><strong>Verified Quotes:</strong> ${verifiedCount}/${analysis.items.length}</span></div><div class="verdict"><strong>Readiness Verdict:</strong> ${esc(readinessVerdict)}</div><h2>1. Extracted Evidence &amp; Quote Verification</h2><table><thead><tr><th>Decision Slot</th><th>Status</th><th>Normalized Specification &amp; Notes</th><th>Exact Client Quote</th></tr></thead><tbody>${evidenceRowsHtml || '<tr><td colspan="4">No explicit items extracted yet.</td></tr>'}</tbody></table>${analysis.missing.length ? `<h2>2. Missing Terms &amp; Risk Register (${analysis.missing.length})</h2><table><thead><tr><th>Slot</th><th>Priority</th><th>Delivery Risk</th><th>Recommended Clause</th></tr></thead><tbody>${missingRowsHtml}</tbody></table>` : ""}<h2>3. Phased Delivery Roadmap</h2>${roadmapHtml}<h2>4. Client Clarifying Questions (English)</h2><div class="qbox">${esc(questionsEnglish)}</div><h2>5. Client Clarifying Questions (Hinglish)</h2><div class="qbox">${esc(questionsHinglish)}</div></body></html>`;
+  const reportHtml = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>BriefReady Report — ${esc(projectTitle)}</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:920px;margin:40px auto;padding:0 24px;line-height:1.58;color:#18181b;background:#fff}h1{font-size:1.75rem;margin-bottom:6px}h2{margin-top:32px;padding-bottom:6px;border-bottom:1px solid #e4e4e7;font-size:1.2rem}h3{font-size:1rem;margin-bottom:6px}.meta{display:flex;gap:18px;flex-wrap:wrap;padding:12px 16px;background:#f4f4f5;border-radius:10px;font-size:.9rem;margin:14px 0}.verdict{padding:12px 16px;background:#fef3c7;border-left:4px solid #d97706;border-radius:6px;margin:14px 0;font-size:.94rem}table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem}th,td{text-align:left;padding:10px;border-bottom:1px solid #e4e4e7;vertical-align:top}th{background:#fafafa;font-weight:600}.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.75rem;font-weight:600}.badge--confirmed{background:#dcfce7;color:#166534}.badge--unclear{background:#fef3c7;color:#92400e}.badge--excluded{background:#fee2e2;color:#991b1b}.badge--superseded{background:#e4e4e7;color:#3f3f46}.phase{padding:14px 16px;border:1px solid #e4e4e7;border-radius:10px;margin:12px 0}.qbox{white-space:pre-wrap;background:#f8fafc;border:1px solid #cbd5e1;padding:14px 16px;border-radius:8px;font-size:.92rem}small{color:#52525b}</style></head><body><h1>BriefReady Scope &amp; Verification Report — ${esc(projectTitle)}</h1><div class="meta"><span><strong>Client:</strong> ${esc(clientLabel)}</span><span><strong>Job Type:</strong> ${esc(analysis.kind)}</span><span><strong>Completeness:</strong> ${completeness}%</span><span><strong>Verified Quotes:</strong> ${verifiedCount}/${analysis.items.length}</span></div><div class="verdict"><strong>Readiness Verdict:</strong> ${esc(readinessVerdict)}</div><h2>1. Extracted Evidence &amp; Quote Verification</h2><table><thead><tr><th>Decision Slot</th><th>Status</th><th>Normalized Specification &amp; Notes</th><th>Exact Client Quote</th></tr></thead><tbody>${evidenceRowsHtml || '<tr><td colspan="4">No explicit items extracted yet.</td></tr>'}</tbody></table>${analysis.missing.length ? `<h2>2. Missing Terms &amp; Risk Register (${analysis.missing.length})</h2><table><thead><tr><th>Slot</th><th>Why it matters for this job</th><th>Ask the client</th><th>Suggested term (needs sign-off)</th></tr></thead><tbody>${missingRowsHtml}</tbody></table>` : ""}<h2>3. Phased Delivery Roadmap</h2>${roadmapHtml}<h2>4. Client Clarifying Questions (English)</h2><div class="qbox">${esc(questionsEnglish)}</div><h2>5. Client Clarifying Questions (Hinglish)</h2><div class="qbox">${esc(questionsHinglish)}</div></body></html>`;
 
   const analysisJson = JSON.stringify(
     {
@@ -608,11 +637,7 @@ export function analyzeRequest(text: string, opts?: { messageDate?: string }): B
           verified: !!it.verified,
         };
       }),
-      missing: analysis.missing.map((m) => ({
-        slot: m.slot,
-        slotName: SLOT_NAMES[m.slot] || m.slot,
-        ...(SLOT_GUIDANCE[m.slot] || {}),
-      })),
+      missing: gaps.map((g) => ({ ...g, ...(SLOT_GUIDANCE[g.slot] || {}) })),
       roadmap,
     },
     null,
@@ -621,6 +646,7 @@ export function analyzeRequest(text: string, opts?: { messageDate?: string }): B
 
   return {
     analysis,
+    gaps,
     completeness,
     confidence,
     roadmap,

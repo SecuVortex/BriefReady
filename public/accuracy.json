@@ -1,0 +1,33 @@
+{
+  "engineVersion": "4.3.0",
+  "measuredAt": "2026-12-10T19:31:11.152Z",
+  "target": 30,
+  "collected": 0,
+  "byLanguage": {
+    "en": 0,
+    "hinglish": 0,
+    "hi": 0
+  },
+  "rules": {
+    "all": {
+      "messages": 0,
+      "recall": null,
+      "precision": null,
+      "wrongLabel": 0,
+      "allQuotesVerbatim": true,
+      "avgQuestions": null,
+      "maxQuestions": null
+    },
+    "untuned": {
+      "messages": 0,
+      "recall": null,
+      "precision": null,
+      "wrongLabel": 0,
+      "allQuotesVerbatim": true,
+      "avgQuestions": null,
+      "maxQuestions": null
+    },
+    "byLanguage": {}
+  },
+  "rows": []
+}

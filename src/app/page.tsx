@@ -1,6 +1,15 @@
 import Link from "next/link";
 import { HeroProductStage, LiveProofInteractive } from "@/components/hero-showcase";
 import "./landing.css";
+import accuracy from "../../public/accuracy.json";
+
+type Summary = { messages: number; recall: number | null; precision: number | null; avgQuestions: number | null };
+const real = accuracy as unknown as {
+  engineVersion: string; measuredAt: string; target: number; collected: number;
+  byLanguage: Record<string, number>; rules: { all: Summary; untuned: Summary };
+  ai?: { model: string; all: Summary }; baseline?: { engineVersion: string; measuredAt: string; rules?: Summary; ai?: Summary };
+};
+const pct = (v: number | null | undefined) => (typeof v === "number" ? `${v}%` : "—");
 
 export default function HomePage() {
   return (
@@ -89,7 +98,7 @@ export default function HomePage() {
             <div className="section-head">
               <div>
                 <h2 id="benchHeading">Measured across forty-two requests.</h2>
-                <p className="lead">From the bundled benchmark suite.</p>
+                <p className="lead">From our own bundled test cases. Real client messages are measured separately below.</p>
               </div>
             </div>
             <dl className="figures">
@@ -106,6 +115,33 @@ export default function HomePage() {
                 <dd>&lt;25 ms</dd>
               </div>
             </dl>
+            <div className="real-accuracy" aria-labelledby="realHeading">
+              <h3 id="realHeading">On real client messages</h3>
+              {real.collected === 0 ? (
+                <p>
+                  Not measured yet: {real.collected} of {real.target} real messages collected (English, Hinglish and Hindi). The first run
+                  happens before any tuning and is kept as the baseline.
+                </p>
+              ) : (
+                <>
+                  <p>
+                    {real.collected} of {real.target} collected (en {real.byLanguage.en ?? 0}, Hinglish {real.byLanguage.hinglish ?? 0}, Hindi{" "}
+                    {real.byLanguage.hi ?? 0}). Rule engine {real.engineVersion}, measured {real.measuredAt.slice(0, 10)}.
+                  </p>
+                  <dl className="figures figures--small">
+                    <div><dt>found (recall)</dt><dd>{pct(real.rules.all.recall)}</dd></div>
+                    <div><dt>correct (precision)</dt><dd>{pct(real.rules.all.precision)}</dd></div>
+                    <div><dt>questions per message</dt><dd>{real.rules.all.avgQuestions ?? "—"}</dd></div>
+                    {real.ai && <div><dt>with AI review ({real.ai.model})</dt><dd>{pct(real.ai.all.recall)}</dd></div>}
+                  </dl>
+                  {real.baseline?.rules && (
+                    <p className="real-accuracy__baseline">
+                      Before tuning ({real.baseline.measuredAt.slice(0, 10)}): found {pct(real.baseline.rules.recall)}, correct {pct(real.baseline.rules.precision)}.
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
           </div>
         </section>
 
