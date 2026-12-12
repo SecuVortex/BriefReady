@@ -1,4 +1,33 @@
 import BriefReady from "../../engine.js";
+import {
+  buildCodingStarterPromptMarkdown,
+  buildPricingMarkdownSection,
+  estimateIndiaPricing,
+  formatInr,
+  type IndiaPricingEstimate,
+} from "@/lib/india-pricing";
+
+export interface AgencyBranding {
+  agencyName: string;
+  tagline: string;
+  accentColor: string;
+  logoMark: string;
+  currency: string;
+  gstPercent: number;
+  upiNote: string;
+  footerText: string;
+}
+
+export const DEFAULT_AGENCY_BRANDING: AgencyBranding = {
+  agencyName: "BriefReady Studio",
+  tagline: "Verified Scope & Product Blueprint",
+  accentColor: "#e5b869",
+  logoMark: "B",
+  currency: "INR",
+  gstPercent: 18,
+  upiNote: "",
+  footerText: "Generated with BriefReady Studio",
+};
 
 export interface BriefItem {
   id: string;
@@ -42,14 +71,248 @@ export interface RoadmapPhase {
   points: string[];
 }
 
+export interface BlueprintFileEntry {
+  path: string;
+  purpose: string;
+}
+
+export interface BlueprintDashboardInput {
+  projectTitle: string;
+  mode?: "product_blueprint" | "client_scope" | "qa_guidance";
+  category: string;
+  directionSummary: string;
+  answerToUser?: string;
+  readinessPercent: number;
+  confirmedCount: number;
+  openQuestionsCount: number;
+  missingCount: number;
+  userFlows: string[];
+  systemFlows: string[];
+  requiredFiles: BlueprintFileEntry[];
+  rememberChecklist: string[];
+  missingDecisions: string[];
+  clarifyingQuestions: Array<{ question: string; whyItMatters: string; suggestedOptions?: string[] }>;
+  roadmap: Array<{ phase: string; title: string; status: string; goal?: string; gate?: string; points: string[] }>;
+  rolesMatrix?: Array<{ role: string; permissions: string }>;
+  dbTables?: Array<{ name: string; columns: string }>;
+  apiRoutes?: Array<{ method: string; path: string; purpose: string }>;
+  targetBudgetInr?: number;
+  pricingEstimate?: IndiaPricingEstimate;
+}
+
+export function buildBlueprintHtmlReport(
+  bp: BlueprintDashboardInput,
+  pricing: IndiaPricingEstimate,
+  branding: AgencyBranding = DEFAULT_AGENCY_BRANDING,
+): string {
+  const accent = branding.accentColor || "#e5b869";
+  const escHtml = (s: string) =>
+    String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] || c);
+
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${escHtml(bp.projectTitle)} — ${escHtml(branding.agencyName)}</title><style>
+    @page{size:A4;margin:16mm}
+    body{font-family:system-ui,-apple-system,sans-serif;max-width:920px;margin:32px auto;padding:0 24px;line-height:1.58;color:#18181b;background:#fff}
+    .brand{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid ${escHtml(accent)};padding-bottom:14px;margin-bottom:22px}
+    .brand-left{display:flex;align-items:center;gap:12px}
+    .mark{width:38px;height:38px;border-radius:10px;background:${escHtml(accent)};color:#18181b;display:inline-grid;place-items:center;font-weight:700;font-size:1.1rem}
+    h1{font-size:1.6rem;margin:0 0 6px}
+    h2{margin-top:26px;padding-bottom:6px;border-bottom:1px solid #e4e4e7;font-size:1.15rem}
+    .box{padding:12px 16px;background:#f4f4f5;border-left:4px solid ${escHtml(accent)};border-radius:6px;margin:12px 0}
+    table{width:100%;border-collapse:collapse;margin:12px 0;font-size:.9rem}
+    th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #e4e4e7;vertical-align:top}
+    th{background:#fafafa;font-weight:600}
+    .phase{padding:12px 14px;border:1px solid #e4e4e7;border-radius:10px;margin:10px 0}
+    .foot{margin-top:32px;padding-top:12px;border-top:1px solid #e4e4e7;font-size:.82rem;color:#52525b;display:flex;justify-content:space-between}
+    @media print{body{margin:0;padding:0}.no-print{display:none}}
+  </style></head><body>
+  <div class="brand">
+    <div class="brand-left"><span class="mark">${escHtml(branding.logoMark)}</span><div><strong>${escHtml(branding.agencyName)}</strong><br><small>${escHtml(branding.tagline)}</small></div></div>
+    <div><strong>Readiness:</strong> ${bp.readinessPercent}%<br><small>${escHtml(bp.category)}</small></div>
+  </div>
+  <h1>${escHtml(bp.projectTitle)}</h1>
+  <div class="box"><strong>Product Direction:</strong> ${escHtml(bp.directionSummary)}</div>
+  ${bp.answerToUser ? `<h2>Guidance &amp; Answers</h2><p>${escHtml(bp.answerToUser)}</p>` : ""}
+  <h2>1. Indian Effort &amp; Pricing Estimator (${pricing.currency})</h2>
+  <table><tbody>
+    <tr><th>Scope Tier</th><td>${escHtml(pricing.tierLabel)}</td></tr>
+    <tr><th>Estimated Timeline</th><td>~${pricing.estimatedHours} hrs (${escHtml(pricing.estimatedWeeks)})</td></tr>
+    <tr><th>Phase 1 Estimate</th><td><strong>${formatInr(pricing.recommendedInr)}</strong> (${formatInr(pricing.minInr)} – ${formatInr(pricing.maxInr)} / ~$${pricing.usdApprox} USD)</td></tr>
+    <tr><th>GST (${pricing.gstPercent}%)</th><td>${formatInr(pricing.gstAmountInr)} (Total: <strong>${formatInr(pricing.totalWithGstInr)}</strong>)</td></tr>
+    <tr><th>Payment Rails</th><td>${escHtml(pricing.paymentRailsNote)}${branding.upiNote ? `<br><strong>UPI / Account:</strong> ${escHtml(branding.upiNote)}` : ""}</td></tr>
+  </tbody></table>
+  <table><thead><tr><th>Milestone</th><th>Share</th><th>Amount</th><th>Release Trigger</th></tr></thead><tbody>
+    ${pricing.milestones.map((m) => `<tr><td>${escHtml(m.stage)}</td><td>${m.percent}%</td><td>${formatInr(m.amountInr)}</td><td>${escHtml(m.trigger)}</td></tr>`).join("")}
+  </tbody></table>
+  <h2>2. User &amp; System Flows</h2>
+  <ol>${bp.userFlows.map((f) => `<li>${escHtml(f.replace(/^\d+\.\s*/, ""))}</li>`).join("")}</ol>
+  <ul>${bp.systemFlows.map((s) => `<li>${escHtml(s)}</li>`).join("")}</ul>
+  <h2>3. Files &amp; Modules Needed</h2>
+  <table><thead><tr><th>File / Module</th><th>Purpose</th></tr></thead><tbody>
+    ${bp.requiredFiles.map((f) => `<tr><td><code>${escHtml(f.path)}</code></td><td>${escHtml(f.purpose)}</td></tr>`).join("")}
+  </tbody></table>
+  <h2>4. Phased Build Roadmap</h2>
+  ${bp.roadmap.map((p) => `<div class="phase"><strong>${escHtml(p.phase)} — ${escHtml(p.title)}</strong><ul>${p.points.map((pt) => `<li>${escHtml(pt)}</li>`).join("")}</ul></div>`).join("")}
+  <h2>5. Remember While Building &amp; Missing Decisions</h2>
+  <ul>${bp.rememberChecklist.map((r) => `<li>${escHtml(r)}</li>`).join("")}</ul>
+  <ul>${bp.missingDecisions.map((m) => `<li><strong>Missing:</strong> ${escHtml(m)}</li>`).join("")}</ul>
+  <div class="foot"><span>${escHtml(branding.footerText)}</span><span>Prepared with BriefReady</span></div>
+  </body></html>`;
+}
+
+export function buildBlueprintMarkdownExports(
+  bp: BlueprintDashboardInput,
+  branding: AgencyBranding = DEFAULT_AGENCY_BRANDING,
+  pricingOverride?: IndiaPricingEstimate,
+) {
+  const pricingEstimate =
+    pricingOverride ??
+    estimateIndiaPricing({
+      categoryOrKind: bp.category,
+      title: bp.projectTitle,
+      featureHints: `${bp.directionSummary} ${bp.userFlows.join(" ")}`,
+      clientBudgetText: bp.targetBudgetInr ? String(bp.targetBudgetInr) : undefined,
+      featureCount: bp.requiredFiles.length,
+      gstPercent: branding.gstPercent,
+    });
+
+  const briefLines = [
+    `# Product Brief & Direction — ${bp.projectTitle}`,
+    "",
+    `> **Prepared by:** ${branding.agencyName} | **Direction:** ${bp.directionSummary}`,
+    "",
+    "| Attribute | Status |",
+    "|---|---|",
+    `| **Category / Stack** | \`${escMd(bp.category)}\` |`,
+    `| **Readiness** | **${bp.readinessPercent}%** defined |`,
+    `| **Core Requirements** | ${bp.confirmedCount} defined |`,
+    `| **Missing Decisions** | ${bp.missingDecisions.length} open item(s) |`,
+    `| **Clarifying Questions** | ${bp.clarifyingQuestions.length} question(s) |`,
+    "",
+    ...(bp.answerToUser ? ["## Answers to Your Questions & Guidance", "", bp.answerToUser, ""] : []),
+    "## What Is Confirmed / Defined",
+    "",
+    `- **Core Vision:** ${bp.directionSummary}`,
+    `- **User Journey Steps Mapped:** ${bp.userFlows.length} step(s)`,
+    `- **Required Modules Identified:** ${bp.requiredFiles.length} file(s)`,
+    "",
+    "## What Is Still Missing",
+    "",
+    ...(bp.missingDecisions.length
+      ? bp.missingDecisions.map((m) => `- ${m}`)
+      : ["- All essential decisions for MVP are accounted for."]),
+    "",
+    buildPricingMarkdownSection(pricingEstimate),
+  ];
+
+  const archLines = [
+    `# Architecture, Flows & Files — ${bp.projectTitle}`,
+    "",
+    `> **Category:** \`${bp.category}\` — ${bp.directionSummary}`,
+    "",
+    "## 1. End-to-End User Flows",
+    "",
+    ...bp.userFlows.map((f, idx) => `${idx + 1}. ${f.replace(/^\d+\.\s*/, "")}`),
+    "",
+    "## 2. System & Technical Data Flows",
+    "",
+    ...bp.systemFlows.map((s, idx) => `${idx + 1}. ${s.replace(/^\d+\.\s*/, "")}`),
+    "",
+    ...(bp.rolesMatrix && bp.rolesMatrix.length > 0
+      ? [
+          "## 3. Role-Based Access Rules",
+          "",
+          "| Role | Permissions |",
+          "|---|---|",
+          ...bp.rolesMatrix.map((r) => `| **${escMd(r.role)}** | ${escMd(r.permissions)} |`),
+          "",
+        ]
+      : []),
+    "## Files & Modules You Will Need",
+    "",
+    "| File / Module Path | Responsibility |",
+    "|---|---|",
+    ...bp.requiredFiles.map((f) => `| \`${escMd(f.path)}\` | ${escMd(f.purpose)} |`),
+    "",
+    "## Things to Remember While Building",
+    "",
+    ...bp.rememberChecklist.map((r) => `- [ ] ${r}`),
+    "",
+  ];
+
+  const roadmapLines = [
+    `# Phased Build Roadmap — ${bp.projectTitle}`,
+    "",
+    `> **Current Readiness:** ${bp.readinessPercent}% | **Core Defined:** ${bp.confirmedCount} | **Missing Decisions:** ${bp.missingDecisions.length} | **Target Estimate:** ${formatInr(pricingEstimate.recommendedInr)} (${pricingEstimate.estimatedWeeks})`,
+    "",
+    ...bp.roadmap.flatMap((p) => [
+      `## ${p.phase} — ${p.title}`,
+      ...(p.goal ? [`- **Goal:** ${p.goal}`] : []),
+      ...(p.gate ? [`- **Sign-off / Exit Gate:** ${p.gate}`] : []),
+      "",
+      "**Checklist:**",
+      ...(p.points.length ? p.points.map((pt) => `- [ ] ${pt}`) : ["- [ ] Finalize phase deliverables"]),
+      "",
+    ]),
+  ];
+
+  const questionLines = [
+    `# Clarifying Questions & Quick Options — ${bp.projectTitle}`,
+    "",
+    "> Answer the questions below in your own words (no technical jargon required). Each point explains how your choice shapes cost, speed, and architecture.",
+    "",
+    ...bp.clarifyingQuestions.flatMap((q, idx) => [
+      `## ${idx + 1}. ${q.question}`,
+      "",
+      `- **Why this matters:** ${q.whyItMatters}`,
+      ...(q.suggestedOptions && q.suggestedOptions.length
+        ? q.suggestedOptions.map((opt) => `  - Option: **${opt}**`)
+        : []),
+      "",
+    ]),
+  ];
+
+  const codingStarterMarkdown = buildCodingStarterPromptMarkdown({
+    projectTitle: bp.projectTitle,
+    category: bp.category,
+    directionSummary: bp.directionSummary,
+    userFlows: bp.userFlows,
+    systemFlows: bp.systemFlows,
+    requiredFiles: bp.requiredFiles,
+    rememberChecklist: bp.rememberChecklist,
+    rolesMatrix: bp.rolesMatrix,
+    dbTables: bp.dbTables,
+    apiRoutes: bp.apiRoutes,
+    pricing: pricingEstimate,
+  });
+
+  const reportHtml = buildBlueprintHtmlReport(bp, pricingEstimate, branding);
+
+  return {
+    pricingEstimate,
+    briefMarkdown: briefLines.join("\n"),
+    architectureMarkdown: archLines.join("\n"),
+    roadmapMarkdown: roadmapLines.join("\n"),
+    questionsMarkdown: questionLines.join("\n"),
+    codingStarterMarkdown,
+    reportHtml,
+  };
+}
+
 export interface BriefArtifactBundle {
   analysis: BriefAnalysisResult;
   completeness: number;
   confidence: { low: boolean; reasons: string[] };
+  pricingEstimate: IndiaPricingEstimate;
   roadmap: RoadmapPhase[];
+  userFlows: string[];
+  systemFlows: string[];
+  requiredFiles: BlueprintFileEntry[];
+  rememberChecklist: string[];
   briefMarkdown: string;
+  architectureMarkdown: string;
   roadmapMarkdown: string;
   questionsMarkdown: string;
+  codingStarterMarkdown: string;
   questionsEnglish: string;
   questionsHinglish: string;
   reportHtml: string;
@@ -256,7 +519,19 @@ export function analyzeRequest(text: string, opts?: { messageDate?: string }): B
 
   const clientLabel = analysis.thread?.client || "Direct client inquiry";
   const deliverableItem = confirmed.find((i) => i.slot === "deliverable");
-  const projectTitle = deliverableItem?.value || deliverableItem?.quote || `Scoped ${analysis.kind} project`;
+  const rawTitle = deliverableItem?.value || deliverableItem?.quote || `Scoped ${analysis.kind} project`;
+  const lowerAll = cleanText.toLowerCase();
+  const isNgo = /\b(ngo|non-?profit|charity|foundation|trust|social cause|donation)\b/i.test(lowerAll);
+  const isCms = /\b(cms|content management|wordpress|strapi|blogging|publish articles|admin panel)\b/i.test(lowerAll);
+  const cleanDeliverableTitle = rawTitle
+    .replace(/\bngo\b/gi, "NGO")
+    .replace(/\bcms\b/gi, "CMS")
+    .replace(/\bsaas\b/gi, "SaaS")
+    .replace(/\bcrm\b/gi, "CRM");
+  const projectTitle =
+    isNgo && isCms && !/cms/i.test(cleanDeliverableTitle)
+      ? `${cleanDeliverableTitle} (CMS)`
+      : cleanDeliverableTitle;
   const p0Missing = analysis.missing.filter((m) => (SLOT_GUIDANCE[m.slot]?.priority || "").startsWith("P0"));
   const blockersCount = unclear.length + p0Missing.length;
   const readinessVerdict =
@@ -533,6 +808,163 @@ export function analyzeRequest(text: string, opts?: { messageDate?: string }): B
     reason: "Prevents scope drift, unpriced rework, or launch delays.",
   }));
 
+  // ---------- 3b. Architecture, Flows, Required Files & Build Reminders ----------
+  const featureText = `${dedupConfirmed.map((i) => (i.value || i.quote).toLowerCase()).join(" ")} ${lowerAll}`;
+  const hasBooking = /\b(booking|appointment|schedule|slot|clinic|doctor|patient)\b/.test(featureText);
+  const hasOrdering = /\b(order|cart|checkout|menu|shop|store|ecommerce|boutique|kurti)\b/.test(featureText);
+  const hasDonation = /\b(donat|fundrais|volunteer|80g|receipt)\b/.test(featureText) || isNgo;
+  const hasContact = /\b(contact|form|lead|inquiry|whatsapp)\b/.test(featureText);
+  const hasAuth =
+    (isCms || /\b(login|auth|account|dashboard|portal|admin|editor|role)\b/.test(featureText)) &&
+    !excluded.some((x) => /login|auth/.test(x.quote.toLowerCase()));
+
+  const userFlows: string[] = isCms || isNgo
+    ? [
+        `1. Entry & Mission Discovery: Supporter or visitor lands on ${projectTitle} homepage to see mission, active programs, and impact metrics.`,
+        ...(hasDonation
+          ? ["2. Programs, Donations & Volunteering: Visitor explores cause pages and submits a donation/UPI pledge or volunteer application."]
+          : ["2. Dynamic Content Browsing: Visitor filters published articles, events, media galleries, and announcements cleanly."]),
+        "3. CMS Content Publishing: Program Editor signs into the protected CMS dashboard to draft, preview, and publish pages/posts without developer help.",
+        "4. Role-Based Governance: NGO Admin reviews pending inquiries, manages editor permissions, and exports donor/volunteer reports.",
+      ]
+    : [
+        `1. Entry & Discovery: Visitor lands on the primary ${analysis.kind === "mobile" ? "mobile onboarding screen" : "home page"} and sees the core value proposition for ${projectTitle}.`,
+        ...(hasOrdering
+          ? [
+              "2. Browse & Cart: User filters catalog items, reviews pricing/sizing, adds selections to cart, and enters delivery details.",
+              "3. Order Confirmation: Checkout validates payment/COD and triggers WhatsApp/email confirmation without breaking offline resilience.",
+            ]
+          : hasBooking
+            ? [
+                "2. Service & Slot Selection: User picks a service/doctor, views real-time availability, and selects a date/time slot.",
+                "3. Booking Confirmation: System locks slot atomically and dispatches instant WhatsApp/email confirmation.",
+              ]
+            : hasContact
+              ? [
+                  "2. Explore Services & Proof: Visitor reviews services, portfolio/work examples, and FAQs.",
+                  "3. Lead Capture: Visitor submits validated contact/inquiry form or taps WhatsApp CTA with instant confirmation feedback.",
+                ]
+              : [
+                  `2. Core Workflow: User completes the primary task inside ${projectTitle} with clear visual feedback and zero dead ends.`,
+                  "3. Outcome & Follow-Up: User receives confirmation, summary, or exported deliverable.",
+                ]),
+        ...(hasAuth
+          ? ["4. Authenticated Workspace: Returning users sign in via secure session/JWT to manage saved state or role-scoped admin actions."]
+          : ["4. Admin & Lead Handoff: Project owner receives structured notifications cleanly via configured email/webhook channel."]),
+      ];
+
+  const systemFlows: string[] = isCms || isNgo
+    ? [
+        "Public SSR Pages (Next.js App Router) -> Fetches published CMS pages, causes, and events with fast SEO metadata.",
+        "Protected CMS API (`/api/cms/*`) -> Enforces Editor/Admin role checks and Zod schema validation before DB writes.",
+        "Media & Form Handlers -> Sanitizes volunteer/donation forms, rate-limits submissions, and triggers confirmation alerts.",
+        "Audit & Readiness -> Exposes `/api/health` readiness check and logs content publish events cleanly without PII.",
+      ]
+    : [
+        "UI Client (Next.js / React) -> Validates form & query payloads with strict schema validation (Zod).",
+        "API Route / Server Layer -> Checks rate limits, sanitizes inputs, and runs business rules deterministically.",
+        "Persistence / Notifications -> Stores confirmed state in database/storage and triggers transactional email or WhatsApp webhooks.",
+        "Monitoring & Health -> Exposes `/api/health` readiness endpoint and structured error telemetry (never logging PII).",
+      ];
+
+  const requiredFiles: BlueprintFileEntry[] = isCms || isNgo
+    ? [
+        { path: "src/app/page.tsx", purpose: `Public homepage showcasing mission, active initiatives, and primary CTAs for ${projectTitle}` },
+        { path: "src/app/causes/[slug]/page.tsx", purpose: "Dynamic CMS-driven program, story, and impact detail pages (SEO-ready)" },
+        { path: "src/app/admin/cms/page.tsx", purpose: "Protected CMS workspace to create, edit, schedule, and publish pages & posts" },
+        { path: "src/app/api/cms/posts/route.ts", purpose: "Role-authenticated CMS CRUD API with Zod validation and slug sanitization" },
+        { path: "src/lib/cms-schema.ts", purpose: "Database schema for pages, posts, categories, media assets, and audit logs" },
+        { path: "src/lib/auth.ts", purpose: "Session verification & RBAC roles (Admin vs Content Editor vs Public Viewer)" },
+        { path: "src/app/api/health/route.ts", purpose: "Production healthcheck route for uptime & Render/Vercel monitoring" },
+      ]
+    : [
+        { path: "src/app/page.tsx", purpose: `Primary landing experience & core CTA for ${projectTitle}` },
+        ...(hasOrdering || hasBooking || hasContact
+          ? [
+              { path: "src/app/api/submit/route.ts", purpose: "Server endpoint validating submissions/orders with rate-limiting" },
+              { path: "src/lib/validation.ts", purpose: "Strict Zod schemas blocking malformed payloads & XSS" },
+            ]
+          : []),
+        ...(hasAuth
+          ? [
+              { path: "src/lib/auth.ts", purpose: "Session authentication, CSRF checks & role authorization" },
+              { path: "src/app/dashboard/page.tsx", purpose: "Protected admin/user management workspace" },
+            ]
+          : []),
+        { path: "src/lib/env.ts", purpose: "Centralized environment variable validation (keys stay server-only)" },
+        { path: "src/app/api/health/route.ts", purpose: "Production healthcheck route for uptime & deploy readiness" },
+        { path: "README.md + .env.example", purpose: "Setup instructions & required secret template (never commit .env)" },
+      ];
+
+  const rememberChecklist: string[] = [
+    "Keep all API keys and webhook secrets strictly in server routes (never expose secrets in client components).",
+    "Validate every form & API input on both client UX and server route handlers.",
+    "Design loading, empty, validation-error, and offline fallback states for every user action.",
+    ...(isCms
+      ? ["Separate Public Reader access from Editor/Admin CMS write privileges with explicit role checks on every mutation."]
+      : []),
+    ...(excluded.length
+      ? [`Enforce client exclusion boundaries: do NOT bundle ${excluded.map((x) => x.value || x.quote).join(", ")} into Phase 1.`]
+      : []),
+    ...(analysis.missing.length
+      ? [`Confirm owner/handoff terms before deploy (${analysis.missing.slice(0, 4).map((m) => SLOT_NAMES[m.slot] || m.slot).join(", ")}).`]
+      : []),
+    "Verify mobile responsiveness (375px) and production build (`npm run build`) prior to public launch.",
+  ];
+
+  const budgetQuote = scheduleBudgetItems.find((i) => i.slot === "budget")?.quote || scheduleBudgetItems.find((i) => i.slot === "budget")?.value;
+  const pricingEstimate = estimateIndiaPricing({
+    categoryOrKind: analysis.kind,
+    title: projectTitle,
+    featureHints: featureText,
+    clientBudgetText: budgetQuote,
+    featureCount: deliverableItems.length,
+    hasPhase2: futureItems.length > 0,
+  });
+
+  const codingStarterMarkdown = buildCodingStarterPromptMarkdown({
+    projectTitle,
+    category: analysis.kind,
+    directionSummary: `Build verified ${projectTitle} deliverables (${analysis.kind}) strictly honoring client exclusions and confirmed requirements.`,
+    userFlows,
+    systemFlows,
+    requiredFiles,
+    rememberChecklist,
+    pricing: pricingEstimate,
+  });
+
+  const architectureMarkdown = [
+    `# Direction, Flows & Build Blueprint — ${projectTitle}`,
+    "",
+    `> **Recommended Product & Technical Direction:** Build ${projectTitle} (\`${analysis.kind}\`) using a modular, validation-first architecture that separates confirmed Phase 1 workflows from future Phase 2 expansions.`,
+    "",
+    "## 1. End-to-End User Flows",
+    "",
+    ...userFlows.map((f) => `- ${f}`),
+    "",
+    "## 2. System & Data Flow",
+    "",
+    ...systemFlows.map((s, idx) => `${idx + 1}. ${s}`),
+    "",
+    "## 3. Files & Modules You Will Need",
+    "",
+    "| File / Module Path | Purpose |",
+    "|---|---|",
+    ...requiredFiles.map((rf) => `| \`${escMd(rf.path)}\` | ${escMd(rf.purpose)} |`),
+    "",
+    "## 4. Things to Remember While Building",
+    "",
+    ...rememberChecklist.map((r) => `- [ ] ${r}`),
+    "",
+    "## 5. Decisions Still Missing Before Full Production",
+    "",
+    ...(analysis.missing.length
+      ? analysis.missing.map((m) => `- **${SLOT_NAMES[m.slot] || m.slot}:** ${SLOT_GUIDANCE[m.slot]?.recommendedClause || "Needs confirmation"}`)
+      : ["- [x] All core tracked decisions are covered."]),
+    "",
+    buildPricingMarkdownSection(pricingEstimate),
+  ].join("\n");
+
   const questionsMarkdown = [
     `# Client Clarifying Questions Playbook — ${projectTitle}`,
     "",
@@ -582,7 +1014,7 @@ export function analyzeRequest(text: string, opts?: { messageDate?: string }): B
     )
     .join("");
 
-  const reportHtml = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>BriefReady Report — ${esc(projectTitle)}</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:920px;margin:40px auto;padding:0 24px;line-height:1.58;color:#18181b;background:#fff}h1{font-size:1.75rem;margin-bottom:6px}h2{margin-top:32px;padding-bottom:6px;border-bottom:1px solid #e4e4e7;font-size:1.2rem}h3{font-size:1rem;margin-bottom:6px}.meta{display:flex;gap:18px;flex-wrap:wrap;padding:12px 16px;background:#f4f4f5;border-radius:10px;font-size:.9rem;margin:14px 0}.verdict{padding:12px 16px;background:#fef3c7;border-left:4px solid #d97706;border-radius:6px;margin:14px 0;font-size:.94rem}table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem}th,td{text-align:left;padding:10px;border-bottom:1px solid #e4e4e7;vertical-align:top}th{background:#fafafa;font-weight:600}.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.75rem;font-weight:600}.badge--confirmed{background:#dcfce7;color:#166534}.badge--unclear{background:#fef3c7;color:#92400e}.badge--excluded{background:#fee2e2;color:#991b1b}.badge--superseded{background:#e4e4e7;color:#3f3f46}.phase{padding:14px 16px;border:1px solid #e4e4e7;border-radius:10px;margin:12px 0}.qbox{white-space:pre-wrap;background:#f8fafc;border:1px solid #cbd5e1;padding:14px 16px;border-radius:8px;font-size:.92rem}small{color:#52525b}</style></head><body><h1>BriefReady Scope &amp; Verification Report — ${esc(projectTitle)}</h1><div class="meta"><span><strong>Client:</strong> ${esc(clientLabel)}</span><span><strong>Job Type:</strong> ${esc(analysis.kind)}</span><span><strong>Completeness:</strong> ${completeness}%</span><span><strong>Verified Quotes:</strong> ${verifiedCount}/${analysis.items.length}</span></div><div class="verdict"><strong>Readiness Verdict:</strong> ${esc(readinessVerdict)}</div><h2>1. Extracted Evidence &amp; Quote Verification</h2><table><thead><tr><th>Decision Slot</th><th>Status</th><th>Normalized Specification &amp; Notes</th><th>Exact Client Quote</th></tr></thead><tbody>${evidenceRowsHtml || '<tr><td colspan="4">No explicit items extracted yet.</td></tr>'}</tbody></table>${analysis.missing.length ? `<h2>2. Missing Terms &amp; Risk Register (${analysis.missing.length})</h2><table><thead><tr><th>Slot</th><th>Priority</th><th>Delivery Risk</th><th>Recommended Clause</th></tr></thead><tbody>${missingRowsHtml}</tbody></table>` : ""}<h2>3. Phased Delivery Roadmap</h2>${roadmapHtml}<h2>4. Client Clarifying Questions (English)</h2><div class="qbox">${esc(questionsEnglish)}</div><h2>5. Client Clarifying Questions (Hinglish)</h2><div class="qbox">${esc(questionsHinglish)}</div></body></html>`;
+  const reportHtml = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>BriefReady Report — ${esc(projectTitle)}</title><style>@page{size:A4;margin:16mm}body{font-family:system-ui,-apple-system,sans-serif;max-width:920px;margin:40px auto;padding:0 24px;line-height:1.58;color:#18181b;background:#fff}h1{font-size:1.75rem;margin-bottom:6px}h2{margin-top:32px;padding-bottom:6px;border-bottom:1px solid #e4e4e7;font-size:1.2rem}h3{font-size:1rem;margin-bottom:6px}.meta{display:flex;gap:18px;flex-wrap:wrap;padding:12px 16px;background:#f4f4f5;border-radius:10px;font-size:.9rem;margin:14px 0}.verdict{padding:12px 16px;background:#fef3c7;border-left:4px solid #d97706;border-radius:6px;margin:14px 0;font-size:.94rem}table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem}th,td{text-align:left;padding:10px;border-bottom:1px solid #e4e4e7;vertical-align:top}th{background:#fafafa;font-weight:600}.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.75rem;font-weight:600}.badge--confirmed{background:#dcfce7;color:#166534}.badge--unclear{background:#fef3c7;color:#92400e}.badge--excluded{background:#fee2e2;color:#991b1b}.badge--superseded{background:#e4e4e7;color:#3f3f46}.phase{padding:14px 16px;border:1px solid #e4e4e7;border-radius:10px;margin:12px 0}.qbox{white-space:pre-wrap;background:#f8fafc;border:1px solid #cbd5e1;padding:14px 16px;border-radius:8px;font-size:.92rem}small{color:#52525b}@media print{body{margin:0;padding:0}}</style></head><body><h1>BriefReady Scope &amp; Verification Report — ${esc(projectTitle)}</h1><div class="meta"><span><strong>Client:</strong> ${esc(clientLabel)}</span><span><strong>Job Type:</strong> ${esc(analysis.kind)}</span><span><strong>Completeness:</strong> ${completeness}%</span><span><strong>Verified Quotes:</strong> ${verifiedCount}/${analysis.items.length}</span><span><strong>Estimated Band:</strong> ${formatInr(pricingEstimate.recommendedInr)} (${esc(pricingEstimate.estimatedWeeks)})</span></div><div class="verdict"><strong>Readiness Verdict:</strong> ${esc(readinessVerdict)}</div><h2>1. Extracted Evidence &amp; Quote Verification</h2><table><thead><tr><th>Decision Slot</th><th>Status</th><th>Normalized Specification &amp; Notes</th><th>Exact Client Quote</th></tr></thead><tbody>${evidenceRowsHtml || '<tr><td colspan="4">No explicit items extracted yet.</td></tr>'}</tbody></table>${analysis.missing.length ? `<h2>2. Missing Terms &amp; Risk Register (${analysis.missing.length})</h2><table><thead><tr><th>Slot</th><th>Priority</th><th>Delivery Risk</th><th>Recommended Clause</th></tr></thead><tbody>${missingRowsHtml}</tbody></table>` : ""}<h2>3. Indian Effort &amp; Milestone Estimate (${pricingEstimate.currency})</h2><table><thead><tr><th>Milestone</th><th>Share</th><th>Amount (Excl. GST)</th><th>Trigger</th></tr></thead><tbody>${pricingEstimate.milestones.map((m) => `<tr><td>${esc(m.stage)}</td><td>${m.percent}%</td><td>${formatInr(m.amountInr)}</td><td>${esc(m.trigger)}</td></tr>`).join("")}</tbody></table><h2>4. Phased Delivery Roadmap</h2>${roadmapHtml}<h2>5. Client Clarifying Questions (English)</h2><div class="qbox">${esc(questionsEnglish)}</div><h2>6. Client Clarifying Questions (Hinglish)</h2><div class="qbox">${esc(questionsHinglish)}</div></body></html>`;
 
   const analysisJson = JSON.stringify(
     {
@@ -592,6 +1024,7 @@ export function analyzeRequest(text: string, opts?: { messageDate?: string }): B
       client: clientLabel,
       jobType: analysis.kind,
       completeness,
+      pricingEstimate,
       messageDate: analysis.messageDate || null,
       thread: analysis.thread,
       items: analysis.items.map((it) => {
@@ -614,6 +1047,10 @@ export function analyzeRequest(text: string, opts?: { messageDate?: string }): B
         ...(SLOT_GUIDANCE[m.slot] || {}),
       })),
       roadmap,
+      userFlows,
+      systemFlows,
+      requiredFiles,
+      rememberChecklist,
     },
     null,
     2,
@@ -623,10 +1060,17 @@ export function analyzeRequest(text: string, opts?: { messageDate?: string }): B
     analysis,
     completeness,
     confidence,
+    pricingEstimate,
     roadmap,
+    userFlows,
+    systemFlows,
+    requiredFiles,
+    rememberChecklist,
     briefMarkdown,
+    architectureMarkdown,
     roadmapMarkdown,
     questionsMarkdown,
+    codingStarterMarkdown,
     questionsEnglish,
     questionsHinglish,
     reportHtml,

@@ -1,6 +1,6 @@
 {
   "name": "briefready",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "private": true,
   "description": "Turn messy client requests into verified project briefs, roadmaps, and clarifying questions using Next.js, OpenUI, and a deterministic verbatim quote verifier.",
   "scripts": {

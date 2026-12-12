@@ -3,7 +3,7 @@
 import { DEFAULT_GATEWAY_MODEL } from "@/lib/models";
 import { useCallback, useSyncExternalStore } from "react";
 
-const STORAGE_KEY = "briefready-selected-model";
+const STORAGE_KEY = "briefready-selected-model-v2";
 const MODEL_EVENT = "briefready-model-change";
 
 function subscribe(onStoreChange: () => void) {

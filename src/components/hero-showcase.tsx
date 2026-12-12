@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type KeyboardEvent, useEffect, useState } from "react";
 import BriefReady from "../../engine.js";
 import BriefEval from "../../evalset.js";
 
@@ -17,11 +17,34 @@ const VIEWS = [
     src: "/screens/studio-preview.png",
     alt: "BriefReady studio split view displaying the generated verified project brief document with copy and download actions",
   },
+  {
+    id: "share",
+    label: "Client Sign-Off Portal",
+    src: "/screens/share-portal.png",
+    alt: "BriefReady client sign-off portal displaying INR milestone schedules, verified scope, and client approval controls",
+  },
 ];
 
 export function HeroProductStage() {
   const [view, setView] = useState(0);
   const current = VIEWS[view] || VIEWS[0];
+
+  useEffect(() => {
+    for (const v of VIEWS) {
+      const img = new window.Image();
+      img.src = v.src;
+    }
+  }, []);
+
+  const onTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      setView((idx + 1) % VIEWS.length);
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      setView((idx - 1 + VIEWS.length) % VIEWS.length);
+    }
+  };
 
   return (
     <div className="product-stage">
@@ -31,17 +54,28 @@ export function HeroProductStage() {
             key={v.id}
             type="button"
             role="tab"
+            id={`stage-tab-${v.id}`}
             aria-selected={idx === view}
+            aria-controls={`stage-panel-${v.id}`}
+            tabIndex={idx === view ? 0 : -1}
             className={idx === view ? "is-active" : undefined}
             onClick={() => setView(idx)}
+            onKeyDown={(e) => onTabKeyDown(e, idx)}
           >
             {v.label}
           </button>
         ))}
       </div>
 
-      <figure className="stage-frame" data-slot="hero" data-kind="product">
-        <img src={current.src} alt={current.alt} width={2880} height={1800} fetchPriority="high" />
+      <figure
+        id={`stage-panel-${current.id}`}
+        role="tabpanel"
+        aria-labelledby={`stage-tab-${current.id}`}
+        className="stage-frame"
+        data-slot="hero"
+        data-kind="product"
+      >
+        <img src={current.src} alt={current.alt} width={2880} height={1800} loading="eager" decoding="sync" fetchPriority="high" />
       </figure>
     </div>
   );
@@ -69,7 +103,7 @@ export function LiveProofInteractive() {
     const A = BriefEval.evaluate(BriefReady, "2026-12-08", BriefEval.CASES);
     const Bs = BriefEval.evaluate(BriefReady, "2026-12-08", BriefEval.HELDOUT);
     const Cs = BriefEval.evaluate(BriefReady, "2026-12-08", BriefEval.SETC);
-    setEvalMs(Math.round(performance.now() - t0));
+    setEvalMs(Math.max(1, Math.round(performance.now() - t0)));
 
     const pass = (m: { lower?: boolean; target: number }, v: number | string) =>
       typeof v === "number" ? (m.lower ? v <= m.target : v >= m.target) : true;
@@ -188,20 +222,22 @@ export function LiveProofInteractive() {
         </table>
       </div>
 
-      {evalRows && <p className="eval-note">42 requests analyzed live in {evalMs} ms on this device, rules only, offline.</p>}
+      <div aria-live="polite">
+        {evalRows && <p className="eval-note">42 requests analyzed live in {evalMs} ms on this device, rules only, offline.</p>}
 
-      {tamperRows && (
-        <div className="tamper-box">
-          <strong>Quote verifier tamper test</strong>
-          {tamperRows.map((row, i) => (
-            <div key={i} className="tamper-row">
-              <span>{row.quote}</span>
-              <span>{row.attack}</span>
-              <span className={row.ok ? "pass" : "fail"}>{row.verdict}</span>
-            </div>
-          ))}
-        </div>
-      )}
+        {tamperRows && (
+          <div className="tamper-box">
+            <strong>Quote verifier tamper test</strong>
+            {tamperRows.map((row, i) => (
+              <div key={i} className="tamper-row">
+                <span>{row.quote}</span>
+                <span>{row.attack}</span>
+                <span className={row.ok ? "pass" : "fail"}>{row.verdict}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </>
   );
 }

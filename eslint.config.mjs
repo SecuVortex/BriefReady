@@ -15,6 +15,7 @@ const eslintConfig = defineConfig([
     "app.js",
     "server.js",
     "api/**",
+    "backend/**",
     "lib/**",
     "test/**",
     "scripts/**",

@@ -43,4 +43,8 @@ function score(r, fx) { return Object.entries(fx.checks).map(([name, fn]) => { l
   console.log(`\nTotal checks: rules ${tr}/${n}` + (useAI ? ` · AI pipeline ${ta}/${n} · cost $${cost.toFixed(4)}` : ''));
   if (dumps.length) console.log(dumps.join('\n'));
   if (failures.length) console.log(`\nFailing checks (${useAI ? 'AI pipeline' : 'rules'}):\n` + failures.join('\n'));
+  if (useAI && ta < n) {
+    console.log(`\nFAIL: AI pipeline passed ${ta}/${n} checks.`);
+    process.exitCode = 1;
+  }
 })();

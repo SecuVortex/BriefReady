@@ -233,7 +233,7 @@
     for (const { m, k } of dels) {
       const span = { start: m.index, end: m.index + m[0].length };
       if (delSpans.some(d => overlaps(d, span))) continue;
-      const after = T.slice(span.end).match(/^[ \t]+for[ \t]+(?:my|our|a|an|the)[ \t]+[\w'-]+(?:[ \t]+(?!by\b|in\b|and\b|with\b|on\b|or\b|very\b|really\b|asap\b|urgently\b|quickly\b|please\b|soon\b|now\b|also\b|too\b)[\w'-]+)?/i);
+      const after = T.slice(span.end).match(/^[ \t]+for[ \t]+(?:my|our|a|an|the)[ \t]+[\w'-]+(?:[ \t]+(?!by\b|in\b|and\b|with\b|on\b|or\b|the\b|a\b|an\b|budget\b|deadline\b|timeline\b|price\b|cost\b|this\b|that\b|where\b|which\b|what\b|when\b|how\b|if\b|so\b|but\b|i\b|we\b|it\b|they\b|you\b|my\b|our\b|very\b|really\b|asap\b|urgently\b|quickly\b|please\b|soon\b|now\b|also\b|too\b)[\w'-]+)?/i);
       const mm = { index: m.index, 0: m[0] + (after ? after[0] : '') };
       delSpans.push({ start: span.start, end: span.start + mm[0].length, k });
       push('confirmed', 'deliverable', mm, { value: cap(mm[0].trim()), kind: k });
@@ -363,6 +363,7 @@
     const SUPPLY = /\b(?:i|we)\s*(?:'ll|will|can|shall|would)?\s+(?:send|provide|share|give|supply|upload|email)\b/i;
     deduped = deduped.filter(it => !(it.slot === 'deliverable' && (supplied.some(c => overlaps(c, it)) || SUPPLY.test(T.slice(sentenceOf(sents, it.start).start, it.start)))));
     let final = deduped.filter(it => !(it.label === 'confirmed' && deduped.some(o => o !== it && o.label === 'confirmed' && o.slot === it.slot && o.start <= it.start && o.end >= it.end && (o.end - o.start) > (it.end - it.start))))
+      .filter(it => !(it.label === 'confirmed' && deduped.some(o => o.label === 'unclear' && o.cat === 'likeref' && o.slot === it.slot && overlaps(o, it))))
       .filter(it => !(it.slot === 'features' && pageSpans.some(p => overlaps(p, it))))
       .filter(it => !(it.slot === 'budget' && it.amount && deduped.some(o => o !== it && o.slot === 'budget' && o.amount && overlaps(o, it) && (o.end - o.start) > (it.end - it.start))));
 

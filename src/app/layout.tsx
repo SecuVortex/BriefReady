@@ -1,6 +1,13 @@
 import type { Metadata } from "next";
-import { Figtree, Instrument_Sans, JetBrains_Mono } from "next/font/google";
+import { Figtree, Instrument_Sans, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
+
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-jakarta",
+  display: "swap",
+});
 
 const instrumentSans = Instrument_Sans({
   subsets: ["latin"],
@@ -23,10 +30,26 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const SITE_TITLE = "BriefReady — Verified Project Briefs & BriefReady Studio";
+const SITE_DESCRIPTION =
+  "Turn messy client requests, WhatsApp exports, and Hinglish messages into verified project briefs, delivery roadmaps, and clarifying questions.";
+
 export const metadata: Metadata = {
-  title: "BriefReady — Verified Project Briefs & BriefReady Studio",
-  description:
-    "Turn messy client requests, WhatsApp exports, and Hinglish messages into verified project briefs, delivery roadmaps, and clarifying questions.",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  openGraph: {
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    siteName: "BriefReady",
+    type: "website",
+    locale: "en_IN",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -34,7 +57,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${instrumentSans.variable} ${figtree.variable} ${jetbrainsMono.variable}`}
+      className={`${instrumentSans.variable} ${figtree.variable} ${jetbrainsMono.variable} ${jakarta.variable}`}
     >
       <body>{children}</body>
     </html>
