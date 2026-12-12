@@ -1,0 +1,5 @@
+{
+  "about": "Real client requests for measuring BriefReady. See data/REAL-REQUESTS.md for the format and the rules. Do not add made-up messages.",
+  "target": 30,
+  "requests": []
+}

@@ -15,6 +15,83 @@ const find = (r, quote, label) => r.items.find(i => i.quote === quote && (!label
 const labelOf = (r, quote) => (r.items.find(i => i.quote === quote) || {}).label;
 
 // ---------------- Engine: real client conversations ----------------
+test('known gaps: freelancer tasks, payment methods, exceptions', () => {
+  const lab = (r, q) => (r.items.find(i => i.quote === q) || {}).label;
+  const t1 = B.analyze('Need a 5 page website. You will handle the hosting and domain setup.');
+  const task = t1.items.find(i => i.slot === 'responsibilities');
+  assert.ok(task && task.role === 'provider_does' && /hosting and domain setup/.test(task.value), 'freelancer task is a responsibility');
+  const t2 = B.analyze('App chahiye. Aap Play Store pe upload kar dena.');
+  assert.ok(t2.items.some(i => i.slot === 'responsibilities' && i.role === 'provider_does'), 'Hinglish freelancer task');
+  const p = B.analyze('Website for my clinic. Payment via UPI, 50% advance and rest on delivery. Budget 30k.');
+  assert.ok(!p.items.some(i => i.slot === 'features'), 'paying the freelancer is not a payment feature');
+  for (const v of ['Payment method: UPI', 'Payment terms: 50% advance', 'Payment terms: rest on delivery']) assert.ok(p.items.some(i => i.value === v), v);
+  const shop = B.analyze('Online store. Customers should pay via UPI at checkout.');
+  assert.ok(!shop.items.some(i => /Payment method/.test(i.value || '')), 'UPI at checkout is a product feature, not how the client pays');
+  const e1 = B.analyze('No login needed except for the admin.');
+  assert.equal(lab(e1, 'login'), 'excluded');
+  assert.equal(lab(e1, 'except for the admin'), 'confirmed');
+  const e2 = B.analyze('No app features except login and push notifications.');
+  assert.equal(lab(e2, 'login'), 'confirmed'); assert.equal(lab(e2, 'app'), 'confirmed');
+  const e3 = B.analyze('Online store with all pages except the blog.');
+  assert.equal(lab(e3, 'blog'), 'excluded');
+  const e4 = B.analyze('Logo design. Everything is fine except the colours, those must be blue and gold.');
+  assert.equal(lab(e4, 'colours, those must be blue and gold'), 'confirmed');
+  for (const r of [t1, t2, p, shop, e1, e2, e3, e4]) for (const it of r.items) assert.equal(r.text.slice(it.start, it.end), it.quote);
+});
+
+test('questions: at most 6, conflicts and choices first', () => {
+  const r = B.analyze('Website or app, not sure. Something modern. Budget around 20k. Need it soon. Maybe a blog later.');
+  const q = B.questions(r);
+  assert.ok(q.length <= 6);
+  assert.match(q[0], /which one should I go with/);
+  assert.ok(B.questions(r, {}, 'hi').length <= 6);
+  assert.ok(B.questions(r, {}, 'en', 20).length > 6, 'callers can ask for more');
+});
+
+test('client reply loop: versions, replaced values, answered items, completeness', () => {
+  const orig = 'Need a website for my bakery, something modern. Around 5 pages. Budget 20k. Need it soon. Login for customers.';
+  const reply = '6 pages. By 20 January. Actually budget 25k, UPI payment, half advance. No login needed. Colours should be brown and cream.';
+  const out = B.applyReply([orig, reply]);
+  assert.equal(out.versions.length, 2);
+  const ch = out.changes;
+  assert.ok(ch.completeness.after > ch.completeness.before);
+  assert.ok(ch.replaced.some(r => r.name === 'Budget & payment' && r.from === '20k' && r.to === '25k'));
+  assert.ok(ch.replaced.some(r => r.name === 'Features' && /Not needed/.test(r.to)), 'login flipped to not needed');
+  assert.ok(ch.resolved.some(r => r.name === 'Deadline' && r.was === 'soon'));
+  assert.ok(ch.resolved.some(r => r.name === 'Design direction' && r.was === 'modern'));
+  assert.ok(ch.added.some(a => a.value === 'Payment method: UPI'));
+  assert.ok(!out.latest.result.items.some(i => i.quote === '20k' && i.label === 'confirmed'), 'old budget is no longer confirmed');
+  for (const v of out.versions) for (const it of v.result.items) assert.equal(v.text.slice(it.start, it.end), it.quote);
+  const three = B.applyReply([orig, reply, 'You will handle the hosting. 2 rounds of revisions.']);
+  assert.equal(three.changes.toVersion, 3);
+  assert.ok(three.changes.added.some(a => /revisions/.test(a.value)));
+});
+
+test('withItems re-verifies quotes and recomputes what is missing', () => {
+  const r = B.analyze('Need a website. Budget 20k.');
+  const w = B.withItems(r, [...r.items, { slot: 'deadline', label: 'confirmed', quote: '20 Jan', start: 0, end: 6 }, { slot: 'scope', label: 'confirmed', quote: 'website', start: r.text.indexOf('website'), end: r.text.indexOf('website') + 7 }]);
+  assert.ok(!w.items.some(i => i.quote === '20 Jan'), 'invented quote dropped');
+  assert.ok(!w.missing.some(m => m.slot === 'scope'));
+  assert.ok(w.missing.some(m => m.slot === 'deadline'));
+});
+
+test('missing parts are explained per job type, vague vs not mentioned', () => {
+  const web = B.analyze('Need a website for my bakery, something modern. Budget around 20k.');
+  const g = B.explainMissing(web);
+  const design = g.find(x => x.slot === 'design');
+  assert.equal(design.status, 'vague');
+  assert.equal(design.evidence.quote, 'modern');
+  assert.match(design.why, /"modern"/);
+  assert.match(design.question, /modern/);
+  assert.equal(g.find(x => x.slot === 'scope').status, 'not_mentioned');
+  assert.match(g.find(x => x.slot === 'scope').why, /page list/);
+  assert.ok(!g.some(x => x.slot === 'budget'), 'a confirmed budget is not missing');
+  const pr = g.map(x => x.priority); assert.deepEqual(pr, pr.slice().sort((a, b) => ['high', 'medium', 'low'].indexOf(a) - ['high', 'medium', 'low'].indexOf(b)), 'high first');
+  const logo = B.explainMissing(B.analyze('Logo chahiye, 3 options dikhana.'));
+  assert.match(logo.find(x => x.slot === 'done').why, /file formats/, 'design jobs explain handover as file formats');
+  for (const x of g.concat(logo)) assert.ok(!/\d+\s*%|#1|most common/i.test(x.why), 'no unsupported statistics');
+});
+
 test('negation — English, Hinglish, Hindi: "not needed" is never Confirmed', () => {
   const en = run("Need a simple website for my bakery. No login needed and we don't want online payments. Just a contact form.");
   assert.equal(labelOf(en, 'login'), 'excluded');
